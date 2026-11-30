@@ -12,7 +12,9 @@
 
 **From an empty folder, or one ticket in a large codebase, to a delivery you can prove.**
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Resume in a new session](#resume-in-a-new-session) · [Skill catalog](#skills) · [Changelog](CHANGELOG.md)
+[Quick start](#quick-start) · [Overview](#overview) · [Resume in a new session](#resume-in-a-new-session) · [Skill catalog](#skills) · [Changelog](CHANGELOG.md)
+
+English · [Tiếng Việt](README.vi.md) · [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md)
 
 </div>
 
@@ -162,8 +164,6 @@ Invoke with `/<name>` in Antigravity or `/dev:<name>` in Claude Code. **You type
 - [`agent-docs`](skills/agent-docs/SKILL.md) (agent): Write skills, `CLAUDE.md` and other agent documents.
 - [`technical-writing`](skills/technical-writing/SKILL.md) (agent): Write docs people read: pick the doc type, then plain sentences.
 - [`unslop`](skills/unslop/SKILL.md) (agent): Cut AI tells from text people read.
-
-</details>
 
 </details>
 
