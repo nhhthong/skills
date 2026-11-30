@@ -4,6 +4,7 @@
 
 <br>
 
+[![Antigravity plugin](https://img.shields.io/badge/Antigravity-plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google/docs/build-plugins/)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=anthropic&logoColor=white)](https://code.claude.com/docs/en/plugins)
 [![Version](https://img.shields.io/badge/version-2.3.0-2F5BFF)](CHANGELOG.md)
 [![Skills](https://img.shields.io/badge/skills-37-6A3DF0)](#skills)
@@ -19,7 +20,7 @@
 
 ## Overview
 
-`dev` is a Claude Code plugin of 37 small skills: agree on what to build, cut it into tickets, build each against a proof, review it, and leave a record the next session can pick up.
+`dev` is an Antigravity and Claude Code plugin of 37 small skills: agree on what to build, cut it into tickets, build each against a proof, review it, and leave a record the next session can pick up.
 
 - **Proof, not claims.** A ticket is done when a command on the real code prints `VERIFIED`, after it was seen failing.
 - **Process sized to risk.** A one-line change runs the existing build; stored data, outside callers and money get tests per risk and a deeper review.
@@ -28,17 +29,52 @@
 
 ## Quick start
 
+### Antigravity & Antigravity CLI (`agy`)
+
+**Native plugin (recommended):**
+
+```bash
+agy plugin install https://github.com/nhhthong/skills
+agy plugin list
+```
+
+Or from a local clone:
+
+```bash
+git clone https://github.com/nhhthong/skills.git
+agy plugin install ./skills
+```
+
+**Via `skills` CLI:**
+
+```bash
+npx skills add nhhthong/skills -a antigravity      # current project (.agents/skills/)
+npx skills add nhhthong/skills -a antigravity -g   # global (~/.gemini/antigravity/skills/)
+```
+
+**Manual / symlink:**
+
+```bash
+git clone https://github.com/nhhthong/skills.git ~/nhhthong-skills
+mkdir -p .agents/skills
+ln -s ~/nhhthong-skills/skills/* .agents/skills/
+```
+
+### Claude Code
+
 ```bash
 claude plugin marketplace add nhhthong/skills
 claude plugin install dev@nhhthong-skills
 ```
 
-Then, in your project:
+### In your project
+
+In Antigravity / Antigravity CLI, invoke skills as `/<skill-name>` (for example, `/setup-repo`). In Claude Code, prefix with `/dev:` (for example, `/dev:setup-repo`):
 
 ```text
-/dev:setup-repo                      once per repo: storage, delivery, tracker, mode
-/dev:implement-ticket <ticket text>  take one ticket to a verified commit
-/dev:ask-me <what you want to do>    not sure? get the skills to run, in order
+/setup-repo                      once per repo: storage, delivery, tracker, mode
+/implement-ticket <ticket text>  take one ticket to a verified commit
+/ask-me <what you want to do>    not sure? get the skills to run, in order
 ```
 
 New idea or spec: `setup-repo` → `clarify-grill-docs` → `plan-spec` → `plan-tickets` → `implement-ticket`. Back after a break: `session-progress`, then `implement-ticket`.
@@ -52,7 +88,7 @@ node skills/session-progress/state.mts --ticket T-4  # one ticket, its requireme
 
 ## Skills
 
-Prefix every name with `/dev:`. **You type** skills run only when called; **agent** skills also start on their own.
+Invoke with `/<name>` in Antigravity or `/dev:<name>` in Claude Code. **You type** skills run only when called; **agent** skills also start on their own.
 
 <details>
 <summary>All 37 skills</summary>

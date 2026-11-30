@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "dev",
+  "displayName": "Dev Skills",
+  "version": "2.3.0",
+  "description": "37 engineering skills taking work from idea or ticket to verified delivery: clarify, plan, implement, test, debug, and review.",
+  "suggestedPrompts": [
+    "Configure this repo with /setup-repo",
+    "Implement a ticket with /implement-ticket",
+    "Not sure which skill to run? Ask /ask-me"
+  ],
+  "author": {
+    "name": "nhhthong",
+    "url": "https://github.com/nhhthong"
+  },
+  "homepage": "https://github.com/nhhthong/skills",
+  "repository": "https://github.com/nhhthong/skills",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "engineering",
+    "tdd",
+    "code-review",
+    "spec",
+    "tickets"
+  ]
+}

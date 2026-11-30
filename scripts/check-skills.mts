@@ -59,10 +59,37 @@ for (const name of names) {
 }
 
 // .claude-plugin/plugin.json: the same set of folders.
-const manifest = JSON.parse(read('.claude-plugin/plugin.json')) as { skills?: string[] };
+const manifest = JSON.parse(read('.claude-plugin/plugin.json')) as { name?: string; version?: string; skills?: string[] };
 const listed = (manifest.skills ?? []).map((p) => p.replace(/^\.\/skills\//, ''));
 for (const name of names) if (!listed.includes(name)) fail(`plugin.json: "./skills/${name}" missing`);
 for (const name of listed) if (!names.includes(name)) fail(`plugin.json: "./skills/${name}" has no folder`);
+
+// .antigravity-plugin/plugin.json: agrees on name and version, follows Antigravity manifest rules.
+const agyPath = '.antigravity-plugin/plugin.json';
+if (!existsSync(join(ROOT, agyPath))) {
+  fail(`${agyPath}: missing`);
+} else {
+  const agy = JSON.parse(read(agyPath)) as {
+    name?: string;
+    displayName?: string;
+    version?: string;
+    description?: string;
+    suggestedPrompts?: string[];
+  };
+  if (!agy.name || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(agy.name)) {
+    fail(`${agyPath}: name "${agy.name ?? ''}" must be lowercase kebab-case`);
+  } else if (manifest.name && agy.name !== manifest.name) {
+    fail(`${agyPath}: name "${agy.name}" disagrees with .claude-plugin/plugin.json "${manifest.name}"`);
+  }
+  if (!agy.displayName) fail(`${agyPath}: missing displayName`);
+  if (!agy.description) fail(`${agyPath}: missing description`);
+  if (manifest.version && agy.version !== manifest.version) {
+    fail(`${agyPath}: version "${agy.version ?? ''}" disagrees with .claude-plugin/plugin.json "${manifest.version}"`);
+  }
+  if (agy.suggestedPrompts && agy.suggestedPrompts.length > 3) {
+    fail(`${agyPath}: suggestedPrompts has ${agy.suggestedPrompts.length} items, max is 3`);
+  }
+}
 
 // skills/ask-me/SKILLS.md: each skill once, with the right (type) or (auto) mark.
 const catalog = read('skills/ask-me/SKILLS.md');
