@@ -32,7 +32,7 @@ One line per skill: what it does, and when to reach for it. `type` = you type th
 
 ## test
 - `/dev:test-plan` (auto): choose the minimum proof a ticket needs.
-- `/dev:test-tdd` (auto): red-green-refactor one slice at a time.
+- `/dev:test-tdd` (auto): red-green, one slice at a time; refactoring belongs to review.
 - `/dev:test-benchmark` (auto): vet a performance number before you report or act on it.
 
 ## debug
