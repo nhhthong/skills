@@ -10,6 +10,7 @@ A review that did not happen can no longer pass as one. From a field report: tie
 - `implement-ticket`: `## Result` carries a `Review:` line, checked before any commit or pull request; tier `light` must show the evidence for its tier. An `epic` or `all` loop stops when a review did not run.
 - `state.mts`: `--can-deliver <ID>` is that check. The overview lists `full` tickets closed without a recorded review, including ones closed before this version, and says when work waits on a review decision.
 - `ADVERSARY.md`: the Failure lens is required when the diff touches a fallback, `catch`, timeout, early exit, error message or multi-step save; it checks filters and messages on those branches.
+- `setup-repo`: asks once whether skills may start subagents (`Subagents: allowed`), so the agent has the user's own request for them; suggests templates for branch names, commit titles and commit bodies. A repo set up earlier: add the `Subagents` line to `workflow.md` or run `/dev:setup-repo` again; without it the agent asks before each review.
 - `review-pr`: a `Review` section. `implement-spec`: drops the misleading `Review: inline` label.
 
 ## [2.3.0] - 2026-11-14

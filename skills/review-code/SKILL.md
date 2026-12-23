@@ -70,6 +70,8 @@ Skip Impact when the ticket's `Applied:` line already lists `dev:review-impact` 
 
 ### 5. Spawn the sub-agents in parallel
 
+`Subagents: allowed` in `workflow.md` is the user's request for these sub-agents. With `ask first` or no such line, unless the user asked for them in this session, ask now and wait; a no is a sub-agent that cannot be started.
+
 Issue the sub-agent calls together, in the foreground, and collect the reports they return. Spawn the Standards, Spec and Impact sub-agents on the `review` entry of the `Models:` line in `workflow.md`. The Standards and Spec prompts include the finding format from [JUDGMENT.md](JUDGMENT.md), pasted in full; the Impact sub-agent keeps the Reply format of `review-impact`.
 
 **Standards sub-agent prompt** should include:

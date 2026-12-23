@@ -68,8 +68,8 @@ Call the Skill tool with "dev:test-plan". Done when the plan is in the ticket fi
 
 ### 4. Build
 
-- **Base.** `Base:` must be a commit that holds everything but this ticket's work (the ticket file's own header edits ride with the ticket's commit). Planning files not yet committed (setup, spec index, tickets) are committed first under `empowerment` (`chore: plan <epic>`), or printed as a commit for the user. Then write `**Base:** <git rev-parse --short HEAD>` and, for tier `light` or `full`, `**Baseline:**` with the result of the plan's baseline command (`green`, `red: <failing checks>`, or `none: no code at Base`). A check red at `Base:` is pre-existing: list it under `## Result` and leave it, unless it hides this ticket's proof; then say so before building.
-- **Branch.** With delivery `pr`, work on a branch named by the repo's pattern. With `commit`, stay on the current branch.
+- **Base.** `Base:` must be a commit that holds everything but this ticket's work (the ticket file's own header edits ride with the ticket's commit). Planning files not yet committed (setup, spec index, tickets) are committed first under `empowerment` (`chore: plan <epic>`, reworded to the `Commit title` template), or printed as a commit for the user. Then write `**Base:** <git rev-parse --short HEAD>` and, for tier `light` or `full`, `**Baseline:**` with the result of the plan's baseline command (`green`, `red: <failing checks>`, or `none: no code at Base`). A check red at `Base:` is pre-existing: list it under `## Result` and leave it, unless it hides this ticket's proof; then say so before building.
+- **Branch.** With delivery `pr`, work on a branch named by the `Branch names` template in `workflow.md`. With `commit`, stay on the current branch.
 - **Bug ticket.** Call the Skill tool with "dev:debug-diagnose" and let it lead.
 - **Tier `check`.** Make the change, run the plan's command.
 - **Tier `light` or `full`.** Call the Skill tool with "dev:test-tdd" and build one slice at a time at the plan's seams.
@@ -109,7 +109,7 @@ It must print `yes`. Anything else sends you back to step 5; never edit the `Rev
 
 Then deliver, as `workflow.md` says. Under `micromanagement`, **do not run `git commit` or `git push`**: print the message and the commands (a direct request in this session to run them is honoured). Under `empowerment`, run them, never with force.
 
-- **commit**: the message in the repo's convention, naming the ticket id; `git add` with the explicit files from `git status`. Under `in-repo` storage that includes `.work/` (tickets, spec, notes, plans) except `.work/proof/`. More than one unit of work: one commit per unit, in the order [SEQUENCE.md](SEQUENCE.md) gives.
+- **commit**: title and body by the `Commit title` and `Commit body` templates in `workflow.md` (an older file has one `Commit messages` line), naming the ticket id; `git add` with the explicit files from `git status`. Under `in-repo` storage that includes `.work/` (tickets, spec, notes, plans) except `.work/proof/`. More than one unit of work: one commit per unit, in the order [SEQUENCE.md](SEQUENCE.md) gives.
 - **pr**: check the diff against the PR size cap first; over it, stop and propose a split (`/dev:plan-ticket-change split <ID>`; under `empowerment`, call it yourself). Then the commit as above, `git push -u origin <branch>`, and the command that opens the pull request, with the body from "dev:review-pr". The repo's PR template wins.
 
 A tracker ticket: mirror the status on the tracker after delivery (`Tracker and pull request writes` in `workflow.md`).
