@@ -77,3 +77,11 @@ test('gate: a self review is asked to read the change, not to start a subagent',
   writeFileSync(join(root, 'feature.js'), 'a\n');
   assert.match(deliveryProblem(work, 'T-1')!, /read that change yourself/);
 });
+
+test('gate: a snapshot git cannot take refuses delivery', () => {
+  const { root, work, git, review } = repo();
+  review();
+  git('init', '-q', 'vendor');
+  writeFileSync(join(root, 'app.js'), 'changed\n');
+  assert.match(deliveryProblem(work, 'T-1')!, /cannot snapshot/);
+});

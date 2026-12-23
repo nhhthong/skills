@@ -94,7 +94,7 @@ New idea or spec: `setup-repo` → `clarify-grill-docs` → `plan-spec` → `pla
 ```bash
 node skills/session-progress/state.mts               # config, git, epics, tickets, open points, next command
 node skills/session-progress/state.mts --ticket T-4  # one ticket, its requirement lines, the notes that bind it
-node skills/session-progress/state.mts --can-deliver T-4  # may this ticket be delivered? exits 1 when its review is missing or the code changed since (--can-close skips the code check for a ticket already committed)
+node skills/session-progress/state.mts --can-deliver T-4  # may this ticket be delivered? exits 1 when its review is missing or the code changed since a self or subagent review (--can-close skips the code check for a ticket already committed)
 ```
 
 ## Skills

@@ -79,7 +79,8 @@ const git = (cwd: string, ...args: string[]): string => {
   }
 };
 
-// The git tree of the code as it stands, new files included, `.work/` left out. Undefined outside a git repo.
+// The git tree of the code as it stands, new files included, `.work/` left out. Undefined only outside a git repo;
+// inside one, a tree that cannot be written throws, so the gate never passes on a comparison it did not make.
 // It works on a copy of the index, so what the user has staged is never touched and a force-added file is seen.
 export const codeTree = (root: string): string | undefined => {
   const index = git(root, 'rev-parse', '--git-path', 'index');
@@ -87,15 +88,16 @@ export const codeTree = (root: string): string | undefined => {
   const dir = mkdtempSync(join(tmpdir(), 'snapshot-'));
   const copy = join(dir, 'index');
   const run = (...args: string[]): string =>
-    execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_INDEX_FILE: copy } }).trim();
+    execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_INDEX_FILE: copy } }).trim();
   try {
     const real = resolve(root, index);
     if (existsSync(real)) copyFileSync(real, copy);
     run('add', '-A');
     run('rm', '-r', '-q', '-f', '--cached', '--ignore-unmatch', '--', '.work');
     return run('write-tree');
-  } catch {
-    return undefined;
+  } catch (e) {
+    const said = String((e as { stderr?: unknown }).stderr ?? e).trim().split('\n').filter((l) => /^(error|fatal):/.test(l));
+    throw new Error(`git cannot snapshot the code: ${said.join(' ') || e}`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -106,7 +108,12 @@ const snapshotProblem = (root: string, text: string): string | undefined => {
   const head = text.split(/^## /m)[0];
   const review = header(head, 'Review');
   if (!/^(subagents: |self$)/.test(review)) return undefined;
-  const now = codeTree(root);
+  let now: string | undefined;
+  try {
+    now = codeTree(root);
+  } catch (e) {
+    return (e as Error).message;
+  }
   if (!now) return undefined;
   const reviewed = header(head, 'Reviewed');
   if (!/^[0-9a-f]{40,64}$/.test(reviewed)) return 'no **Reviewed:** line with the id `--snapshot` printed for the code the review read: review it again';
@@ -306,7 +313,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     process.exit(1);
   }
   if (s !== -1) {
-    const tree = codeTree(dirname(resolve(work)));
+    let tree: string | undefined;
+    try {
+      tree = codeTree(dirname(resolve(work)));
+    } catch (e) {
+      console.error(`state: no snapshot: ${(e as Error).message}`);
+      process.exit(1);
+    }
     if (!tree) {
       console.error('state: no snapshot: this is not a git repository');
       process.exit(1);
