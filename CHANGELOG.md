@@ -2,6 +2,15 @@
 
 Built on [Matt Pocock's skills](https://github.com/mattpocock/skills); v2 ideas from [Lauren Tan's pstack](https://github.com/cursor/plugins/tree/main/pstack). [Semantic Versioning](https://semver.org/).
 
+## [2.5.0] - 2026-12-23
+
+The gate runs the proof instead of believing it.
+
+**Upgrading:** a ticket in progress needs its `Proof:` command alone in backticks, and at tier `check` or `light` a `Tier recheck:` line.
+
+- `state.mts --can-deliver <ID>` reruns the `Proof:` command of `## Result` and refuses when it fails. `Proof: by hand: ...` when no command can show it.
+- `implement-ticket`: tiers `check` and `light` are answered again on the real diff before the review. The agent may raise a tier; only the user lowers it.
+
 ## [2.4.0] - 2026-12-23
 
 A review that did not happen can no longer pass as one.

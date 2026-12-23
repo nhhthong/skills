@@ -93,7 +93,13 @@ Done when every criterion is ticked and the proof is green on the current code, 
 
 ### 5. Review
 
-Record the outcome on the `**Review:**` line of the ticket's header. It takes one of these values, alone on the line; notes go under `## Result`.
+**Check the tier against the diff first**, for a ticket at tier `check` or `light`, waived or not. The tier was picked before the code existed, and nobody else rereads it at these tiers. Read the whole diff since `Base:`, new files included, and answer again the three questions, the severe question and the "branches, calculates or checks input" rule of step 2 of `dev:test-plan`, from what the diff does and not from what the plan said:
+
+- **Every answer holds**: write `Tier recheck: <tier> holds: <what the diff touches, and why that is not a no>` under `## Result`.
+- **One does not** (it touches auth, money, deletes, stored data or something others read; a `check` that now branches): replace `**Tier:**` and `**Contained:**`, do what the new tier asks that was skipped (the baseline run at `Base:`, the missing tests, each seen red on a copy of the code broken on purpose), and review at the new tier.
+- **It looks lighter than planned**: keep the tier. Only the user lowers one.
+
+Then record the outcome on the `**Review:**` line of the ticket's header. It takes one of these values, alone on the line; notes go under `## Result`.
 
 - **The line already holds `waived: ...`, or `subagents: ...` with `**Reviewed:**` equal to what `state.mts --snapshot` prints now** (a resumed ticket): keep it and go to step 6. Never replace a waiver. `subagents:` with another id: the code changed since; see "Fixes after a review" in `dev:review-code`.
 - **Tier `check`**: no review. Write `none`.
@@ -109,13 +115,16 @@ Fill `## Result` first; the gate reads it. These lines each start with their lab
 
 ```
 Goal: <one line>. <what changed>
-Proof: `<command>` -> `<the output lines that decide it>`
+Proof: `<command>` -> <the output lines that decide it>
 Able to fail: <how the proof was seen red; leave out for tier check>
+Tier recheck: <tier> holds: <what the diff touches; leave out for tier full>
 Verdict: VERIFIED | NOT VERIFIED | INCONCLUSIVE
 Findings: <n> act on, <n> fixed, <n> kept
 - Kept: <finding>: <the reason it stays>
 Applied: <leaf reads and skills called>
 ```
+
+The gate reruns the first command on the `Proof:` line from the repo root and refuses when it fails, so it stands alone in backticks, exits non-zero when the work is wrong, and is safe to run again. When no command can show it, write `Proof: by hand: <what you did and saw>`. Copy the output from a run you have read, never ahead of it.
 
 `Findings:` is for a review by subagents, with one `- Kept:` line per finding kept. Add below them what else applies: pre-existing failures; decisions made (`ASK:` lines, `D-n` ids); follow-ups; what became of each fixed finding; `skip:` lines. Do not write the commit hash: `git log --grep '<ID>'` finds it.
 **Gate.** Read [DELIVER.md](DELIVER.md) and pass its gate before any commit, push, pull request or printed delivery command, and before setting `Status` to `in-review` or `done`. On `NO`, go back to the step it names; the review is step 5.

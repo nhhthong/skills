@@ -6,7 +6,7 @@
 
 [![Antigravity plugin](https://img.shields.io/badge/Antigravity-plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google/docs/build-plugins/)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=anthropic&logoColor=white)](https://code.claude.com/docs/en/plugins)
-[![Version](https://img.shields.io/badge/version-2.4.0-2F5BFF)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.5.0-2F5BFF)](CHANGELOG.md)
 [![Skills](https://img.shields.io/badge/skills-37-6A3DF0)](#skills)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A522.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 
@@ -94,7 +94,7 @@ New idea or spec: `setup-repo` → `clarify-grill-docs` → `plan-spec` → `pla
 ```bash
 node skills/session-progress/state.mts               # config, git, epics, tickets, open points, next command
 node skills/session-progress/state.mts --ticket T-4  # one ticket, its requirement lines, the notes that bind it
-node skills/session-progress/state.mts --can-deliver T-4  # may this ticket be delivered? exits 1 when its review is missing or the code changed since a self or subagent review (--can-close skips the code check for a ticket already committed)
+node skills/session-progress/state.mts --can-deliver T-4  # may this ticket be delivered? exits 1 when its review is missing, the code changed since a self or subagent review, or its proof, rerun now, fails (--can-close skips the code check for a ticket already committed)
 ```
 
 ## Skills

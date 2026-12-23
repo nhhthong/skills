@@ -18,8 +18,10 @@ It must print `yes`: no output is a refusal, whatever the exit code. It checks t
 | fill gaps | every `D-n` line tagged with the ticket or its epic says who decided |
 | plan proof | `Tier`, `Contained`, and a filled `## Test plan` |
 | build | `Base`, `Baseline`, every criterion ticked, a `Proof:` and an `Able to fail:` line |
-| review | `Findings:` where act on equals fixed plus kept, with a `- Kept:` line for each one kept |
+| review | at tier `check` or `light`, `Tier recheck: <tier> holds: ...`; after subagents, `Findings:` where act on equals fixed plus kept, with a `- Kept:` line for each one kept |
 | deliver | `Verdict: VERIFIED` and an `Applied:` line |
+
+Last, it reruns the command on the `Proof:` line of `## Result` from the repo root, for up to 9 minutes, and refuses when it fails: give the call a timeout of 10 minutes when the suite is slow. A `Proof: by hand: ...` is not rerun.
 
 Tier `check` needs no `Baseline`, `Able to fail` or test table; a spike needs none of it.
 
@@ -27,6 +29,8 @@ Tier `check` needs no `Baseline`, `Able to fail` or test table; a spike needs no
 - Code changed since the review: "Fixes after a review" in `dev:review-code` (a `self` review: read the change yourself).
 - `is on <branch>, not on <branch>` (only with `--branch`): check out the named branch in the checkout that holds `.work/`, then run it again.
 - A line that names a step: do that step's work, as [implement-ticket](SKILL.md) says. A ticket worked before this check existed usually did the work and only lacks the line: write it from the diff, the tests and the notes, and rerun the proof when no output was kept.
+- `the proof, rerun now, failed`: the work or the claim is wrong. Find out which, fix it, and correct `## Result`. A changed test counts as changed code.
+- `cannot be rerun`: put the command alone in backticks at the start of the `Proof:` line.
 - Anything else goes back to the review.
 
 Never edit a line just to pass. Without Node, compare the `**Tier:**`, `**Contained:**` and `**Review:**` lines with the forms in step 5 of [implement-ticket](SKILL.md), and write no `**Reviewed:**` line.

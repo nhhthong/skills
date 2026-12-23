@@ -212,7 +212,7 @@ test('review gate: not-run stops every delivery and every next step until it is 
     writeFileSync(join(work, 'tickets/sync', `${nn}-${id}-slug.md`), ticket({ id, nn, status, result: 'VERIFIED' }).replace('**Step:** build', `**Step:** review\n**Tier:** full\n**Contained:** ${REACHES}\n**Review:** ${review}`)
       .replace('- [ ] It keeps working\n', '').replace('- [ ] It works', '- [x] It works').replace('**Step:**', '**Base:** abc1234\n**Baseline:** green\n**Step:**')
       .replace('- [ ] not a criterion', 'Seams: a\nBaseline: b\n\n| What | Kind | Proof | Source |\n|---|---|---|---|\n| a | api | t | spec |')
-      .replace('## Result\nVERIFIED', '## Result\nProof: npm test -> pass 1\nAble to fail: seen red\nVerdict: VERIFIED\nFindings: 0 act on, 0 fixed, 0 kept\nApplied: test-plan'));
+      .replace('## Result\nVERIFIED', '## Result\nProof: `node -e 0` -> pass 1\nAble to fail: seen red\nVerdict: VERIFIED\nFindings: 0 act on, 0 fixed, 0 kept\nApplied: test-plan'));
   const deliver = (id: string) => spawnSync(process.execPath, [STATE, work, '--can-deliver', id], { encoding: 'utf8' });
   put('01', 'T-1', 'done', 'not-run: Agent tool denied');
   put('02', 'T-2', 'in-progress', ALL);

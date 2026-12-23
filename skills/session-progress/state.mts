@@ -7,7 +7,8 @@
 //                                                  `Step:` should have left in it and have not
 //   node state.mts [work dir] --check spec         the same for the spec index: codes, statuses, open points, epics, decisions
 //   node state.mts [work dir] --can-deliver <ID>   the delivery gate: exits 1 when the ticket's review is missing, did not run,
-//                                                  or the code changed since, or when any step left a gap.
+//                                                  or the code changed since, when any step left a gap, or when the
+//                                                  command on the `Proof:` line of `## Result`, which it reruns, fails.
 //                                                  Run before a commit, push or pull request
 //   node state.mts [work dir] --can-close <ID>     the recorded review alone, for a ticket whose commit exists
 //   node state.mts [work dir] --snapshot       the id of the code as it stands, for the ticket's `**Reviewed:**` line
@@ -15,13 +16,13 @@
 // `--branch <name>` with --can-deliver or --snapshot: refuse unless the checkout that holds the work dir is on that branch,
 // for work built in other worktrees, whose code this command does not see.
 //
-// Default work dir: `.work`. Changes no file of the repo (a snapshot adds objects to git's store); exits 1 when the work dir or the ticket is missing.
-import { execFileSync } from 'node:child_process';
+// Default work dir: `.work`. Changes no file of the repo itself (a snapshot adds objects to git's store, the rerun proof does what it does); exits 1 when the work dir or the ticket is missing.
+import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { isMain, readFullSpecs, readTickets, type Ticket } from '../plan-tickets/check-tickets.mts';
-import { flowGaps, header, section, specGaps, STEPS, stepOf, type Gap, type Note } from './flow.mts';
+import { flowGaps, header, proofOf, section, specGaps, STEPS, stepOf, type Gap, type Note } from './flow.mts';
 import { isTyped, modeOf, notRunReason, reviewProblem, tierOf } from './review-line.mts';
 
 export { section };
@@ -116,6 +117,22 @@ const snapshotProblem = (root: string, text: string): string | undefined => {
   if (reviewed === now) return undefined;
   const again = review === 'self' ? 'read that change yourself and write the new id' : 'have it read as "Fixes after a review" in dev:review-code says; never just replace the id';
   return `the code changed after the review. See it with \`git diff ${reviewed} ${now}\`, then ${again}. A file that is not part of the work belongs in .gitignore`;
+};
+
+const PROOF_MINUTES = 9;
+
+// The ticket says its proof passed; run it, so a line written from memory or before the last edit is caught.
+const proofProblem = (root: string, text: string): string | undefined => {
+  const proof = proofOf(text);
+  if (!proof || !('command' in proof)) return undefined;
+  const options = { cwd: root, encoding: 'utf8', timeout: PROOF_MINUTES * 60_000, maxBuffer: 1 << 28, env: { ...process.env, NO_COLOR: '1' } } as const;
+  // With `pipefail`, a red command piped into `tail` stays red.
+  let run = spawnSync('bash', ['-o', 'pipefail', '-c', proof.command], options);
+  if ((run.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') run = spawnSync(proof.command, { ...options, shell: true });
+  if (run.status === 0 && !run.error) return undefined;
+  const how = (run.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' ? `did not finish in ${PROOF_MINUTES} minutes` : run.error ? `did not run: ${run.error.message}` : `failed (${run.signal ?? `exit ${run.status}`})`;
+  const tail = `${run.stdout ?? ''}\n${run.stderr ?? ''}`.split(/\r?\n/).filter((l) => l.trim()).slice(-15).map((l) => `  ${l}`);
+  return [`the proof, rerun now, ${how}: ${proof.command}`, ...tail, 'Fix the cause and correct what `## Result` claims; never swap the command for one that passes'].join('\n');
 };
 
 const configText = (root: string, work: string): string =>
@@ -351,7 +368,10 @@ export const deliveryProblem = (work: string, id: string | undefined, { closing 
   const stale = snapshotProblem(root, text);
   if (stale) return stale;
   const gaps = flowGaps({ text, id: ticket.id, epic: ticket.epic, notes: readNotes(readIf(join(work, 'notes.md'))), upTo: 'close' });
-  return gaps.length ? `${gaps.length} missing:\n${gaps.map((g) => `  - ${gapLine(g)}`).join('\n')}` : undefined;
+  if (gaps.length) return `${gaps.length} missing:\n${gaps.map((g) => `  - ${gapLine(g)}`).join('\n')}`;
+  if (/^\*\*Type:\*\*\s*spike\b/m.test(text.split(/^## /m)[0])) return undefined;
+  // Last, because it is the slow part; then again whether the code is what was reviewed, in case the proof wrote to it.
+  return proofProblem(root, text) ?? snapshotProblem(root, text);
 };
 
 if (isMain(import.meta.url)) {
