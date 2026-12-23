@@ -57,7 +57,7 @@ const SPEC = `# Demo: spec index
 `;
 
 const NOTES = `# Notes
-D-1 | 2026-01-01 | decision | T-2, R1.2 | Dedupe by id: simplest. Rejected: hash.
+D-1 | 2026-01-01 | decision | T-2, R1.2 | Dedupe by id: simplest. Rejected: hash. By: user
 I-1 | 2026-01-02 | issue | T-1 | ECONNRESET :: flaky port
 F-1 | 2026-01-02 | fix | T-1 | for I-1: new port per test (unconfirmed)
 I-2 | 2026-01-03 | issue | T-2 | database is locked :: second writer
@@ -209,7 +209,10 @@ test('mode: read from any plain, bold or code form; a line it cannot read is not
 test('review gate: not-run stops every delivery and every next step until it is resolved', () => {
   const work = repo([{ id: 'T-1', nn: '01', status: 'done', result: 'VERIFIED' }, { id: 'T-2', nn: '02', status: 'in-progress' }, { id: 'T-3', nn: '03' }]);
   const put = (nn: string, id: string, status: string, review: string): void =>
-    writeFileSync(join(work, 'tickets/sync', `${nn}-${id}-slug.md`), ticket({ id, nn, status, result: 'VERIFIED' }).replace('**Step:** build', `**Step:** review\n**Tier:** full\n**Contained:** ${REACHES}\n**Review:** ${review}`));
+    writeFileSync(join(work, 'tickets/sync', `${nn}-${id}-slug.md`), ticket({ id, nn, status, result: 'VERIFIED' }).replace('**Step:** build', `**Step:** review\n**Tier:** full\n**Contained:** ${REACHES}\n**Review:** ${review}`)
+      .replace('- [ ] It keeps working\n', '').replace('- [ ] It works', '- [x] It works').replace('**Step:**', '**Base:** abc1234\n**Baseline:** green\n**Step:**')
+      .replace('- [ ] not a criterion', 'Seams: a\nBaseline: b\n\n| What | Kind | Proof | Source |\n|---|---|---|---|\n| a | api | t | spec |')
+      .replace('## Result\nVERIFIED', '## Result\nProof: npm test -> pass 1\nAble to fail: seen red\nVerdict: VERIFIED\nFindings: 0 act on, 0 fixed, 0 kept\nApplied: test-plan'));
   const deliver = (id: string) => spawnSync(process.execPath, [STATE, work, '--can-deliver', id], { encoding: 'utf8' });
   put('01', 'T-1', 'done', 'not-run: Agent tool denied');
   put('02', 'T-2', 'in-progress', ALL);

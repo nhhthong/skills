@@ -95,7 +95,8 @@ Issue the sub-agent calls together, in the foreground, and collect the reports t
 
 - The diff command, the new-file list and the commit list.
 - The path or fetched contents of the spec, and each covered ticket's `**Contained:**` line.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Then check each `Contained: yes`: open the callers it names and repeat its search; report `Contained: holds` or `Contained: wrong, <the caller, stored data or shared record it missed>`. Under 400 words."
+- The `D-n` lines of `.work/notes.md` that bind the ticket (`state.mts --ticket <ID>` lists them).
+- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Then check each `Contained: yes`: open the callers it names and repeat its search; report `Contained: holds` or `Contained: wrong, <the caller, stored data or shared record it missed>`. A `D-n` line without `By: user` is the implementer's own choice, not a requirement: check that it fits the spec, and report one that contradicts it or that is hard to reverse yet marked `By: agent`. Under 400 words."
 
 **Impact sub-agent prompt** (when step 4 says so) should include:
 
@@ -127,7 +128,7 @@ The review covers the ticket you were given, or, for a commit or branch, every t
 **Reviewed:** <the id from step 5>
 ```
 
-An axis counts when its sub-agent reported; a reused `review-impact` reply counts as Impact. With no spec, Spec has nothing to report and no ticket to record on. Under `## Result` add `Findings: <n> act on, <n> fixed, <n> kept`, with the lenses used and the reason for each one kept.
+An axis counts when its sub-agent reported; a reused `review-impact` reply counts as Impact. With no spec, Spec has nothing to report and no ticket to record on. Under `## Result` add `Findings: <n> act on, <n> fixed, <n> kept`, with the lenses used, and one `- Kept: <finding>: <reason>` line for each one kept. The gate reads both.
 
 ## Fixes after a review
 

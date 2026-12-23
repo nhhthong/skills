@@ -1,5 +1,5 @@
 // Lint a ticket breakdown before it is published: file names, header lines, ids, blocking edges,
-// Files and Proof lines, requirement codes, open points and coverage. Prints one line per problem; exits 1 when there is any.
+// Files and Proof lines, text left from the template, requirement codes, open points and coverage. Prints one line per problem; exits 1 when there is any.
 //
 //   node check-tickets.mts [tickets dir] [--epic <slug>] [--spec <spec-index.md>] [--covers R1.1,R1.2]
 //
@@ -42,6 +42,16 @@ const NONE = /^none\b/i;
 
 const header = (text: string, name: string): string | undefined =>
   text.match(new RegExp(`^\\*\\*${name}:\\*\\*[ \\t]*(.*)$`, 'm'))?.[1].trim();
+
+// Text the template of TICKET.md holds for the writer to replace.
+export const templateProblems = (text: string): string[] => {
+  const head = text.split(/^## /m)[0];
+  const out: string[] = [];
+  if (head.includes("the end-to-end behaviour this ticket makes work, from the user's perspective")) out.push('**What to build:** still holds the sentence of the template: say what this ticket makes work');
+  if (/^\s*- \[[ xX]\] Acceptance criterion \d+\s*$/m.test(head)) out.push('an acceptance criterion is still the one of the template');
+  for (const h of [...HEADERS, ...WORK_HEADERS]) if (/^<[^<>]*>$/.test(header(head, h) ?? '')) out.push(`**${h}:** still holds the text of the template`);
+  return out;
+};
 
 // Codes split on commas or spaces; a parenthesised note like "(partial)" is dropped. Every other token is
 // kept, so a mistyped code is reported as not in the spec index instead of vanishing.
@@ -132,6 +142,7 @@ export const readTickets = (dir: string, inScope: (relDir: string) => boolean = 
       for (const h of WORK_HEADERS) if (!header(text, h)) problems.push(`${file}: missing or empty **${h}:** line`);
     if (!TYPES.has(t.type)) problems.push(`${file}: Type "${t.type}" is not feature, task, bug or spike`);
     if (!STATUSES.has(t.status)) problems.push(`${file}: Status "${t.status}" is not ready, in-progress, in-review, waiting, done or dropped`);
+    if (t.status !== 'done' && t.status !== 'dropped') for (const p of templateProblems(text)) problems.push(`${file}: ${p}`);
     if (t.type !== 'spike' && t.criteria === 0) problems.push(`${file}: no acceptance criterion (- [ ] line)`);
   }
   return { tickets, problems, misnamed };

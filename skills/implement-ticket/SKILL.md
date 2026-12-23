@@ -21,7 +21,13 @@ Its output replaces reading the spec index, the notes file and the other tickets
 
 Every ticket worked has a **local ticket file** under `.work/tickets/`, holding its `Status`, `Step` and `Result`, so a dead session can be resumed. `implement-ticket` creates whatever record it needs; a missing spec index or epic never blocks it.
 
-**Keep the `Step:` line current**: before each step, replace its value with the step you are about to do (`identify`, `orient`, `fill gaps`, `plan proof`, `build`, `review`, `deliver`, `close`).
+**Keep the `Step:` line current**: before each step, replace its value with the step you are about to do (`identify`, `orient`, `fill gaps`, `plan proof`, `build`, `review`, `deliver`, `close`). Then run the flow check, which reads what the earlier steps had to leave in the ticket:
+
+```
+node <skills folder>/session-progress/state.mts --check <ID>
+```
+
+It prints `complete`, or one line per thing missing. On `NOT COMPLETE`, do the missing work before the step you were about to start. Never write a line only to satisfy it: it reads the form, the review reads the truth, and the delivery gate runs the same check over every step.
 
 Under `Mode: empowerment`, where a step says to ask or wait, take the recommended answer and write `ASK: <question> -> <answer>` in `## Result`; the `Always pause` list still stops you, and so do a review that did not run (step 5) and a question about starting subagents under `Subagents: ask first`: only the user answers those.
 
@@ -59,22 +65,25 @@ Done when you can list the notes that bind the ticket, the files you will touch,
 
 - A question a run answers (does the library accept this input, how fast is the slow path): run it, with a throwaway script or `dev:explore-prototype`, instead of asking.
 - An ambiguous acceptance criterion: call the Skill tool with "dev:clarify-grill" on the missing part only.
-- A choice between options, or a `spike` in `Blocked by`: call the Skill tool with "dev:explore-decide".
+- A choice between options, or a `spike` in `Blocked by`: call the Skill tool with "dev:explore-decide". It is required for a choice that is hard to reverse (a data store, a public API shape, a service boundary, auth, money), also when the answer looks obvious or the ticket already leans towards one.
+- Every decision ends with who made it: `By: user`, `By: explore-decide`, or `By: agent, easy to undo` for a small choice you took yourself.
 - A question only an outside person can answer: build every part of the ticket that does not depend on it, and list the question under `## Result` as `OPEN:`. Under `micromanagement`, also tell the user to type `/dev:clarify-ask`.
 
 ### 3. Plan the proof
 
 Call the Skill tool with "dev:test-plan". Done when the plan is in the ticket file under `## Test plan`, and `**Tier:**` and `**Contained:**` are filled in its header.
 
+Tier `full` under `empowerment`: check now that you have a tool that starts sub-agents (load it if your tools are listed by name only). Without one the review cannot run, so write `**Review:** not-run: <reason>` and stop as step 5 says, before building.
+
 ### 4. Build
 
-- **Base.** `Base:` must be a commit that holds everything but this ticket's work (the ticket file's own header edits ride with the ticket's commit). Planning files not yet committed (setup, spec index, tickets) are committed first under `empowerment` (`chore: plan <epic>`, reworded to the `Commit title` template), or printed as a commit for the user. Then write `**Base:** <git rev-parse --short HEAD>` and, for tier `light` or `full`, `**Baseline:**` with the result of the plan's baseline command (`green`, `red: <failing checks>`, or `none: no code at Base`). A check red at `Base:` is pre-existing: list it under `## Result` and leave it, unless it hides this ticket's proof; then say so before building.
+- **Base.** `Base:` must be a commit that holds everything but this ticket's work (the ticket file's own header edits ride with the ticket's commit). Planning files not yet committed (setup, spec index, tickets) are committed first under `empowerment` (title by the `Commit title` template, with type `chore` and the epic's slug in place of the ticket id), or printed as a commit for the user. Then write `**Base:** <git rev-parse --short HEAD>` and, for tier `light` or `full`, `**Baseline:**` with the result of the plan's baseline command (`green`, `red: <failing checks>`, or `none: no code at Base`). A check red at `Base:` is pre-existing: list it under `## Result` and leave it, unless it hides this ticket's proof; then say so before building.
 - **Branch.** With delivery `pr`, work on a branch named by the `Branch names` template in `workflow.md`. With `commit`, stay on the current branch.
 - **Bug ticket.** Call the Skill tool with "dev:debug-diagnose" and let it lead.
 - **Tier `check`.** Make the change, run the plan's command.
 - **Tier `light` or `full`.** Call the Skill tool with "dev:test-tdd" and build one slice at a time at the plan's seams.
 
-Run single test files often and the whole suite once at the end. When a test fails, change the code. A failure from outside the slice (a race, a leaked key, a broken tool) is recorded as a problem: an `I-n` line in `.work/notes.md`, an `A-n` line per approach tried, an `F-n` line once green. Tick each acceptance criterion as it is met.
+Run single test files often and the whole suite once at the end. When a test fails, change the code. A failure from outside the slice (a race, a leaked key, a broken tool) is recorded as a problem: an `I-n` line in `.work/notes.md`, an `A-n` line per approach tried, an `F-n` line once green. Tick each acceptance criterion once its proof has run green, not before.
 
 **When the plan is wrong, stop instead of patching.** The signs: the same workaround appears a second time; the work needs another ticket's scope; a lock, a cast or an always-set optional field is needed where the plan assumed none; the ticket's `Proof:` names a command a later ticket creates. Write what you found under `## Result`, and tell the user to run `/dev:plan-ticket-change` (under `empowerment`, call it yourself and go on). A test file or a helper outside the `Files:` line is not a sign: add it to the line.
 
@@ -96,11 +105,23 @@ Record the outcome on the `**Review:**` line of the ticket's header. It takes on
 
 ### 6. Deliver and close
 
-**Gate.** Read [DELIVER.md](DELIVER.md) and pass its gate before any commit, push, pull request or printed delivery command, and before setting `Status` to `in-review` or `done`. A `NO` sends you back to step 5.
+Fill `## Result` first; the gate reads it. These lines each start with their label, as written here:
 
-One commit carries the code and the closed ticket file. Before committing, fill the ticket file:
+```
+Goal: <one line>. <what changed>
+Proof: `<command>` -> `<the output lines that decide it>`
+Able to fail: <how the proof was seen red; leave out for tier check>
+Verdict: VERIFIED | NOT VERIFIED | INCONCLUSIVE
+Findings: <n> act on, <n> fixed, <n> kept
+- Kept: <finding>: <the reason it stays>
+Applied: <leaf reads and skills called>
+```
 
-- `## Result`: the goal in one line, what changed; the proof command, the output lines that decide it, and the verdict (`VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`); pre-existing failures; decisions made (`ASK:` lines, `D-n` ids); follow-ups; the review's findings and what became of each; the `Applied:` line and `skip:` lines. Do not write the commit hash: `git log --grep '<ID>'` finds it.
+`Findings:` is for a review by subagents, with one `- Kept:` line per finding kept. Add below them what else applies: pre-existing failures; decisions made (`ASK:` lines, `D-n` ids); follow-ups; what became of each fixed finding; `skip:` lines. Do not write the commit hash: `git log --grep '<ID>'` finds it.
+**Gate.** Read [DELIVER.md](DELIVER.md) and pass its gate before any commit, push, pull request or printed delivery command, and before setting `Status` to `in-review` or `done`. On `NO`, go back to the step it names; the review is step 5.
+
+One commit carries the code and the closed ticket file. Before committing, set in the ticket file and the records beside it:
+
 - `Status`: under `empowerment` with delivery `commit`, `done`. In every other case `in-review`, turned to `done` when the user confirms the commit or merge, or when a later session finds the commit on the branch. Closing that way follows [DELIVER.md](DELIVER.md), "Closing".
 - An `F-n` line confirmed by this ticket is appended again as `(confirmed)`.
 - In `.work/spec-index.md`, when it has them: the epic's line in `## Epics` gains this ticket's id and a gist of at most ten words; an `Infrastructure` row this ticket built says so.
