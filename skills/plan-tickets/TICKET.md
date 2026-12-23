@@ -19,6 +19,7 @@ The file template for one ticket. `plan-tickets` writes it, `implement-ticket` w
 **Tier:** <added by /dev:test-plan; leave empty>
 **Contained:** <added by /dev:test-plan; leave empty>
 **Review:** <added by /dev:implement-ticket; leave empty>
+**Reviewed:** <added by the review; leave empty>
 
 **What to build:** the end-to-end behaviour this ticket makes work, from the user's perspective, not a layer-by-layer implementation list.
 

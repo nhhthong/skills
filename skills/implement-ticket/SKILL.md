@@ -86,11 +86,11 @@ Done when every criterion is ticked and the proof is green on the current code, 
 
 Record the outcome on the `**Review:**` line of the ticket's header. It takes one of these values, alone on the line; notes go under `## Result`.
 
-- **The line already holds `waived: ...`, or `subagents: ...` for the diff as it stands** (a resumed ticket): keep it and go to step 6. Never replace a waiver.
+- **The line already holds `waived: ...`, or `subagents: ...` with `**Reviewed:**` equal to what `state.mts --snapshot` prints now** (a resumed ticket): keep it and go to step 6. Never replace a waiver. `subagents:` with another id: the code changed since; see "Fixes after a review" in `dev:review-code`.
 - **Tier `check`**: no review. Write `none`.
 - **`micromanagement`, tier `light` or `full`**: write `typed` and name `/dev:review-code <ID>` next to the commit commands.
-- **`empowerment`, tier `light`**: read your own diff once (`git diff <Base>`) against the ticket's criteria and the repo's written standards. Fix what breaks a criterion; list the rest under `## Result`. No subagents. Write `self`.
-- **`empowerment`, tier `full`**: call the Skill tool with "dev:review-code" and the ticket id. Each Act on finding is fixed, or written under `## Result` with the reason it stays. The skill writes `subagents: <axes>`; reading your own diff never stands in for it.
+- **`empowerment`, tier `light`**: take the snapshot (`node <skills folder>/session-progress/state.mts --snapshot`) and read `git diff <Base> <id> -- . ':(exclude).work'`, which holds the new files too, against the ticket's criteria and the repo's written standards. Fix what breaks a criterion, then snapshot again and read that change; list the rest under `## Result`. No subagents. Write `self`, and the id you last read on `**Reviewed:**`.
+- **`empowerment`, tier `full`**: call the Skill tool with "dev:review-code" and the ticket id. Each Act on finding is fixed, or written under `## Result` with the reason it stays. The skill writes `subagents: <axes>` and `**Reviewed:**`; reading your own diff never stands in for it. Code edited after that, a fix included, is reviewed again as the skill's "Fixes after a review" says.
 - **The change turned out wider than planned** (a caller, stored data or a shared record the plan missed): replace `**Contained:**` with `no: <what it reaches>` and `**Tier:**` with `full`, add the tests, and review it as `full`.
 - **The review did not run** (`not-run: <reason>`): stop here and wait for the user, also in an `epic` or `all` loop. No commit, no pull request, no next ticket. The gate refuses every ticket until the user decides.
 
@@ -102,7 +102,7 @@ Record the outcome on the `**Review:**` line of the ticket's header. It takes on
 node <skills folder>/session-progress/state.mts --can-deliver <ID>
 ```
 
-It must print `yes`. A missing or wrong `Tier` or `Contained` line, as in a ticket from before 2.4.0, is written as step 2 of `dev:test-plan` says. Anything else sends you back to step 5; never edit a header line just to pass. Without Node, compare the `**Tier:**`, `**Contained:**` and `**Review:**` lines with the forms above.
+It must print `yes`. A plugin hook runs the same check on a `git commit` and refuses it, so fill the ticket file first and commit in a command of its own. A missing or wrong `Tier` or `Contained` line, as in a ticket from before 2.4.0, is written as step 2 of `dev:test-plan` says. Anything else sends you back to step 5; never edit a header line just to pass. Without Node, compare the `**Tier:**`, `**Contained:**` and `**Review:**` lines with the forms above, and write no `**Reviewed:**` line.
 
 One commit carries the code and the closed ticket file. Before committing, fill the ticket file:
 

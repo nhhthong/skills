@@ -3,11 +3,14 @@
 //   node state.mts [work dir]                  the overview: config, git, epics, tickets, open points, next command
 //   node state.mts [work dir] --ticket <ID>    the brief for one ticket: header, blockers, open criteria,
 //                                              its requirement lines and the notes that bind it
-//   node state.mts [work dir] --can-deliver <ID>   the review gate: exits 1 when the ticket's review is missing or did not run
+//   node state.mts [work dir] --can-deliver <ID>   the review gate: exits 1 when the ticket's review is missing, did not run,
+//                                                  or the code changed since
+//   node state.mts [work dir] --snapshot       the id of the code as it stands, for the ticket's `**Reviewed:**` line
 //
-// Default work dir: `.work`. Reads only; exits 1 when the work dir or the ticket is missing.
+// Default work dir: `.work`. Changes no file of the repo (a snapshot adds objects to git's store); exits 1 when the work dir or the ticket is missing.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readTickets, type Ticket } from '../plan-tickets/check-tickets.mts';
@@ -73,6 +76,43 @@ const git = (cwd: string, ...args: string[]): string => {
   } catch {
     return '';
   }
+};
+
+// The git tree of the code, `.work/` left out: of the working tree (new files included), or of a commit.
+// Undefined outside a git repo. It builds its own index, so the user's staging area is never touched.
+export const codeTree = (root: string, rev?: string): string | undefined => {
+  const dir = mkdtempSync(join(tmpdir(), 'snapshot-'));
+  const run = (...args: string[]): string =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_INDEX_FILE: join(dir, 'index') } }).trim();
+  try {
+    if (rev) run('read-tree', rev);
+    else {
+      if (git(root, 'rev-parse', '--verify', '-q', 'HEAD')) run('read-tree', 'HEAD');
+      run('add', '-A');
+    }
+    run('rm', '-r', '-q', '-f', '--cached', '--ignore-unmatch', '--', '.work');
+    return run('write-tree');
+  } catch {
+    return undefined;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+// The reviewed code is in a commit, exactly as reviewed.
+const committed = (root: string, tree: string): boolean =>
+  git(root, 'log', '-50', '--format=%H').split('\n').filter(Boolean).some((c) => codeTree(root, c) === tree);
+
+// A recorded review covers the code it read, not what was edited afterwards.
+const snapshotProblem = (root: string, text: string): string | undefined => {
+  const head = text.split(/^## /m)[0];
+  if (!/^(subagents: |self$)/.test(header(head, 'Review'))) return undefined;
+  const now = codeTree(root);
+  if (!now) return undefined;
+  const reviewed = header(head, 'Reviewed');
+  if (!/^[0-9a-f]{40,64}$/.test(reviewed)) return 'no **Reviewed:** line with the id that `--snapshot` printed for the code the review read';
+  if (reviewed === now || (now === codeTree(root, 'HEAD') && committed(root, reviewed))) return undefined;
+  return `the code changed after the review. See it with \`git diff ${reviewed} ${now}\` and have it reviewed as "Fixes after a review" in dev:review-code says; never just replace the id`;
 };
 
 const configText = (root: string, work: string): string =>
@@ -202,7 +242,7 @@ export const brief = (work: string, id: string): string | undefined => {
   const out: string[] = [`# ${t.id}: ${title(text)}`, `File: ${relative(root, t.file)} · Epic: ${t.epic}`];
   const halted = haltedIn(work, tickets);
   if (halted.length) out.push(`STOP: work is ${stopLine(halted)}`);
-  for (const h of ['Type', 'Requirements', 'Status', 'Step', 'Base', 'Baseline', 'Files', 'Proof', 'Tier', 'Contained', 'Review']) {
+  for (const h of ['Type', 'Requirements', 'Status', 'Step', 'Base', 'Baseline', 'Files', 'Proof', 'Tier', 'Contained', 'Review', 'Reviewed']) {
     const v = header(head, h);
     if (v) out.push(`${h}: ${v}`);
   }
@@ -239,11 +279,40 @@ export const deliveryProblem = (work: string, id: string | undefined): string | 
   if (found.length > 1) return `${found.length} tickets have this id: ${found.map((t) => t.file).join(', ')}`;
   const halted = haltedIn(work, tickets);
   if (halted.length) return stopLine(halted);
-  return reviewProblem({ text: readFileSync(found[0].file, 'utf8'), mode: modeOf(configText(dirname(resolve(work)), work)) });
+  const root = dirname(resolve(work));
+  const text = readFileSync(found[0].file, 'utf8');
+  return reviewProblem({ text, mode: modeOf(configText(root, work)) }) ?? snapshotProblem(root, text);
+};
+
+// Why code may not be committed now, or undefined. For the commit hook, which cannot know the ticket being committed:
+// it asks the gate about every ticket whose work is not yet in a commit.
+export const commitProblem = (work: string): string | undefined => {
+  const root = dirname(resolve(work));
+  const dir = join(work, 'tickets');
+  if (!existsSync(dir)) return undefined;
+  // Only `.work/` differs from HEAD: a planning commit, nothing to review.
+  const now = codeTree(root);
+  if (!now || now === codeTree(root, 'HEAD')) return undefined;
+  const tickets = readTickets(dir).tickets;
+  const halted = haltedIn(work, tickets);
+  if (halted.length) return stopLine(halted);
+  for (const t of tickets) {
+    if (t.status !== 'in-progress' && t.status !== 'in-review' && t.status !== 'done') continue;
+    if (t.status !== 'in-progress') {
+      const reviewed = header(readFileSync(t.file, 'utf8'), 'Reviewed');
+      const unchanged = git(root, 'ls-files', t.file) !== '' && git(root, 'status', '--porcelain', '--', t.file) === '';
+      if (reviewed ? committed(root, reviewed) : unchanged) continue;
+    }
+    const problem = deliveryProblem(work, t.id);
+    if (problem) return `${t.id}: ${problem}`;
+  }
+  return undefined;
 };
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const args = process.argv.slice(2);
+  const s = args.indexOf('--snapshot');
+  if (s !== -1) args.splice(s, 1);
   const g = args.indexOf('--can-deliver');
   const deliverId = g === -1 ? undefined : args.splice(g, 2)[1];
   const i = args.indexOf('--ticket');
@@ -258,7 +327,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     console.error(`state: ${work} does not exist: the repo has no recorded work`);
     process.exit(1);
   }
-  if (g !== -1) {
+  if (s !== -1) {
+    const tree = codeTree(dirname(resolve(work)));
+    if (!tree) {
+      console.error('state: no snapshot: this is not a git repository');
+      process.exit(1);
+    }
+    console.log(tree);
+  } else if (g !== -1) {
     const problem = deliveryProblem(work, deliverId);
     if (problem) {
       console.error(`can-deliver: ${deliverId ?? '(no id given)'}: NO: ${problem}`);
