@@ -26,6 +26,7 @@ English · [Tiếng Việt](README.vi.md) · [繁體中文](README.zh-TW.md) · 
 
 - **Proof, not claims.** A ticket is done when a command on the real code prints `VERIFIED`, after it was seen failing.
 - **Process sized to risk.** A one-line change runs the existing build; stored data, outside callers and money get tests per risk and a deeper review.
+- **Independent review.** Risky tickets are reviewed by 3 to 5 subagents that did not write the code. If they cannot start, work stops and waits for you.
 - **Cheap to resume.** Notes, tickets and a spec index live under `.work/`; one command prints where the work stands.
 - **Your autonomy.** `micromanagement` asks and prints git commands for you; `empowerment` decides, logs each choice as `ASK:` and commits. Both stop before deleting data, shared migrations, deploys and customer messages.
 
@@ -69,6 +70,13 @@ claude plugin marketplace add nhhthong/skills
 claude plugin install dev@nhhthong-skills
 ```
 
+To update, then restart Claude Code:
+
+```bash
+claude plugin marketplace update nhhthong-skills
+claude plugin update dev@nhhthong-skills
+```
+
 ### In your project
 
 In Antigravity / Antigravity CLI, invoke skills as `/<skill-name>` (for example, `/setup-repo`). In Claude Code, prefix with `/dev:` (for example, `/dev:setup-repo`):
@@ -86,6 +94,7 @@ New idea or spec: `setup-repo` → `clarify-grill-docs` → `plan-spec` → `pla
 ```bash
 node skills/session-progress/state.mts               # config, git, epics, tickets, open points, next command
 node skills/session-progress/state.mts --ticket T-4  # one ticket, its requirement lines, the notes that bind it
+node skills/session-progress/state.mts --can-deliver T-4  # may this ticket be delivered? exits 1 when its review is missing
 ```
 
 ## Skills

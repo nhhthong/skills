@@ -4,18 +4,18 @@ Built on [Matt Pocock's skills](https://github.com/mattpocock/skills); v2 ideas 
 
 ## [2.4.0] - 2026-12-23
 
-A review that did not happen can no longer pass as one. From a field report: tier `full` tickets were closed after the agent read its own diff, or with no review at all.
+A review that did not happen can no longer pass as one. From a field report where `full` tickets closed without a real review.
 
-- Tickets: three new header lines, `Tier`, `Contained` and `Review`, each in a fixed form. A script checks the form; it cannot tell whether what the lines say is true. A ticket in flight from an older version needs them before delivery.
-- `review-code`: no inline fallback. When a subagent cannot be started it stops at once, writes `**Review:** not-run: <reason>` and waits for the user, in both modes. Only the user waives a review.
-- `review-code`: a `full` ticket that reaches nothing outside itself (`Contained: yes`, checked by the Spec reviewer) runs Standards, Spec and one Adversary; any other `full` ticket runs all four axes with two adversaries.
-- `implement-ticket`: the review is checked before any commit or pull request. An `epic` or `all` loop stops when a review did not run.
-- `state.mts`: `--can-deliver <ID>` is that check. The overview lists `full` tickets in review or done without a recorded review, including ones closed before this version, and those left for you to review. It stops at a review that did not run, whatever the ticket's status.
-- `implement-spec`: pushes only after the review, once every ticket passes the check; review fixes go on the ticket's own branch.
-- `test-plan`: writes `Tier` and `Contained` in the ticket's header, for a ticket with no test too.
-- `ADVERSARY.md`: the Failure lens comes first when the diff touches a fallback, `catch`, timeout, early exit, error message or multi-step save; it checks filters and messages on those branches.
-- `setup-repo`: records whether skills may start subagents (`Subagents: allowed`), which `empowerment` includes and `micromanagement` asks about; suggests templates for branch names, commit titles and commit bodies. In a repo set up earlier, the agent adds the line itself under `empowerment`; under `micromanagement` it asks before each review until you add it.
-- `review-pr`: a `Review` section. `implement-spec`: drops the misleading `Review: inline` label.
+**Upgrading:** a ticket in progress needs the new header lines before delivery. `full` tickets closed earlier show under `Looks wrong`. Under `micromanagement`, add a `Subagents: allowed` line to `workflow.md`, or the agent asks before each review.
+
+- Tickets: header lines `Tier`, `Contained` and `Review`, in a fixed form.
+- `state.mts --can-deliver <ID>`: checks those lines before any commit or pull request. It checks the form, not the truth.
+- `review-code`: no inline fallback. When subagents cannot start, it stops and waits. Only the user waives a review.
+- `review-code`: a `full` ticket that reaches nothing outside itself gets 3 reviewers, any other `full` ticket gets 5.
+- `review-code`: error branches, timeouts and partial saves are always attacked first.
+- `implement-spec`: pushes only after the review.
+- `setup-repo`: records consent for subagents (`empowerment` includes it) and suggests branch and commit templates.
+- `review-pr`: new `Review` section.
 
 ## [2.3.0] - 2026-11-14
 

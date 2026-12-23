@@ -26,6 +26,7 @@
 
 - **Chứng minh, không nói suông.** Một ticket chỉ hoàn thành khi một lệnh chạy trên code thực tế in ra `VERIFIED`, sau khi đã từng thấy nó thất bại trước đó.
 - **Quy trình tương xứng với rủi ro.** Thay đổi một dòng chỉ chạy build hiện có; các thay đổi liên quan đến dữ liệu lưu trữ, caller bên ngoài và tiền bạc sẽ có test theo mức rủi ro và được review kỹ hơn.
+- **Review độc lập.** Ticket rủi ro được review bởi 3 đến 5 subagent không tham gia viết code. Nếu không tạo được subagent, công việc dừng lại và chờ bạn quyết định.
 - **Tiếp nối nhanh chóng.** Ghi chú, ticket và chỉ mục đặc tả (spec index) được lưu trong `.work/`; chỉ cần một lệnh để xem tiến độ công việc hiện tại.
 - **Quyền tự chủ của bạn.** Chế độ `micromanagement` sẽ hỏi ý kiến và in ra các lệnh git để bạn tự chạy; chế độ `empowerment` tự quyết định, ghi lại từng lựa chọn dưới dạng `ASK:` và tự commit. Cả hai chế độ đều dừng lại trước khi xóa dữ liệu, chạy migration dùng chung, deploy hoặc gửi thông báo tới khách hàng.
 
@@ -69,6 +70,13 @@ claude plugin marketplace add nhhthong/skills
 claude plugin install dev@nhhthong-skills
 ```
 
+Để cập nhật, chạy lệnh dưới đây rồi khởi động lại Claude Code:
+
+```bash
+claude plugin marketplace update nhhthong-skills
+claude plugin update dev@nhhthong-skills
+```
+
 ### Trong dự án của bạn
 
 Trong Antigravity / Antigravity CLI, gọi kỹ năng bằng `/<tên-kỹ-năng>` (ví dụ: `/setup-repo`). Trong Claude Code, thêm tiền tố `/dev:` (ví dụ: `/dev:setup-repo`):
@@ -86,6 +94,7 @@ Trong Antigravity / Antigravity CLI, gọi kỹ năng bằng `/<tên-kỹ-năng>
 ```bash
 node skills/session-progress/state.mts               # cấu hình, git, epic, ticket, điểm mở, lệnh tiếp theo
 node skills/session-progress/state.mts --ticket T-4  # xem một ticket, các dòng yêu cầu và ghi chú ràng buộc
+node skills/session-progress/state.mts --can-deliver T-4  # ticket đủ điều kiện giao chưa? exit 1 khi thiếu review
 ```
 
 ## Kỹ năng
