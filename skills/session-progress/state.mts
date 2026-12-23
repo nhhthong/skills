@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readTickets, type Ticket } from '../plan-tickets/check-tickets.mts';
-import { modeOf, reviewNotRun, reviewOf, reviewProblem, section, tiersOf } from './review-line.mts';
+import { isTyped, modeOf, notRunReason, reviewProblem, tierOf } from './review-line.mts';
 
 const NOTE_MAX = 320;
 const OPEN = new Set(['ready', 'in-progress', 'in-review', 'waiting']);
@@ -22,6 +22,15 @@ const header = (text: string, name: string): string =>
 const title = (text: string): string => text.match(/^# \S+?:\s*(.*)$/m)?.[1].trim() ?? '';
 const clip = (s: string, max = NOTE_MAX): string => (s.length > max ? `${s.slice(0, max)}…` : s);
 const word = (s: string): RegExp => new RegExp(`(^|[^\\w.-])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-]|\\.\\d)`);
+
+// The body of a `## <name>` section, without its heading.
+export const section = (text: string, name: string): string => {
+  const lines = text.split('\n');
+  const start = lines.findIndex((l) => new RegExp(`^## ${name}\\b`, 'i').test(l));
+  if (start === -1) return '';
+  const end = lines.findIndex((l, i) => i > start && /^## /.test(l));
+  return lines.slice(start + 1, end === -1 ? undefined : end).join('\n').trim();
+};
 
 export type Note = { id: string; date: string; kind: string; tags: string; text: string };
 
@@ -84,6 +93,14 @@ const blockersOf = (t: Ticket, byId: Map<string, Ticket>): string[] =>
 
 const label = (t: Ticket, root: string): string => `${t.id} ${title(readFileSync(t.file, 'utf8'))} (${relative(root, t.file)})`;
 
+type Halt = { id: string; reason: string };
+const haltedIn = (tickets: Ticket[]): Halt[] => tickets.flatMap((t) => {
+  const reason = t.status === 'dropped' ? undefined : notRunReason(readFileSync(t.file, 'utf8'));
+  return reason ? [{ id: t.id, reason }] : [];
+});
+const stopLine = (halted: Halt[]): string =>
+  `stopped: ${halted.map((h) => `the review of ${h.id} did not run (${h.reason})`).join('; ')}. The user decides: fix the cause and run /dev:review-code ${halted[0].id}, or waive it`;
+
 export const overview = (work: string): string => {
   const root = dirname(resolve(work));
   const out: string[] = [config(root, work)];
@@ -131,6 +148,7 @@ export const overview = (work: string): string => {
 
   const wrong: string[] = [];
   const unreviewed: string[] = [];
+  const typed: string[] = [];
   const mode = modeOf(configText(root, work));
   if (active.length > 1) wrong.push(`${active.length} tickets are in progress at once: ${active.map((t) => t.id).join(', ')}`);
   for (const t of tickets) {
@@ -142,15 +160,19 @@ export const overview = (work: string): string => {
     }
     if (t.status === 'done' || t.status === 'in-review') {
       const text = readFileSync(t.file, 'utf8');
-      if (tiersOf(text).includes('full') && !reviewNotRun(text) && reviewProblem(text, mode)) unreviewed.push(t.id);
+      // Before 2.4.0 the tier stood in `## Test plan` and no review was recorded.
+      const full = tierOf(text) === 'full' || /^[\s*`-]*Tier:[\s*`]*full\b/m.test(section(text, 'Test plan'));
+      if (full && isTyped(text) && mode !== 'empowerment') typed.push(t.id);
+      else if (full && !notRunReason(text) && reviewProblem({ text, mode })) unreviewed.push(t.id);
     }
   }
   if (unreviewed.length) wrong.push(`tier full, in-review or done with no recorded subagent review (or closed before 2.4.0): ${unreviewed.join(', ')}`);
+  list('Your review, not done yet', typed.map((id) => `/dev:review-code ${id}`));
   list('Looks wrong', wrong);
 
   // A review that did not run stops all work, whatever the ticket's status says.
-  const halted = tickets.filter((t) => t.status !== 'dropped' && reviewNotRun(readFileSync(t.file, 'utf8')));
-  const next = halted.length ? `stopped: ${halted.map((t) => `${t.id} has no review (${reviewOf(readFileSync(t.file, 'utf8'))})`).join('; ')}. The user decides: fix the cause and run /dev:review-code ${halted[0].id}, or waive it`
+  const halted = haltedIn(tickets);
+  const next = halted.length ? stopLine(halted)
     : active[0] ? `/dev:implement-ticket ${active[0].id} (resume at Step: ${header(readFileSync(active[0].file, 'utf8'), 'Step') || 'none'})`
     : frontier[0] ? `/dev:implement-ticket ${frontier[0].id}`
     : uncut.length ? '/dev:plan-tickets (decided requirements have no ticket)'
@@ -170,8 +192,10 @@ export const brief = (work: string, id: string): string | undefined => {
   const text = readFileSync(t.file, 'utf8');
   const head = text.split(/^## /m)[0];
   const out: string[] = [`# ${t.id}: ${title(text)}`, `File: ${relative(root, t.file)} · Epic: ${t.epic}`];
-  for (const h of ['Type', 'Requirements', 'Status', 'Step', 'Base', 'Baseline', 'Files', 'Proof']) {
-    const v = header(text, h);
+  const halted = haltedIn(tickets);
+  if (halted.length) out.push(`STOP: work is ${stopLine(halted)}`);
+  for (const h of ['Type', 'Requirements', 'Status', 'Step', 'Base', 'Baseline', 'Files', 'Proof', 'Tier', 'Contained', 'Review']) {
+    const v = header(head, h);
     if (v) out.push(`${h}: ${v}`);
   }
   out.push(`Blocked by: ${t.blockedBy.length ? t.blockedBy.map((b) => `${b} (${byId.get(b)?.status ?? 'no file'})`).join(', ') : 'nothing'}`);
@@ -198,12 +222,16 @@ export const brief = (work: string, id: string): string | undefined => {
 };
 
 // Why the ticket with this id may not be delivered, or undefined when it may.
+// A review that did not run anywhere stops every delivery, not only its own ticket's.
 export const deliveryProblem = (work: string, id: string | undefined): string | undefined => {
   const dir = join(work, 'tickets');
-  const found = existsSync(dir) && id ? readTickets(dir).tickets.filter((t) => t.id.toLowerCase() === id.toLowerCase()) : [];
+  const tickets = existsSync(dir) ? readTickets(dir).tickets : [];
+  const found = tickets.filter((t) => t.id.toLowerCase() === id?.toLowerCase());
   if (!found.length) return 'no ticket file';
   if (found.length > 1) return `${found.length} tickets have this id: ${found.map((t) => t.file).join(', ')}`;
-  return reviewProblem(readFileSync(found[0].file, 'utf8'), modeOf(configText(dirname(resolve(work)), work)));
+  const halted = haltedIn(tickets);
+  if (halted.length) return stopLine(halted);
+  return reviewProblem({ text: readFileSync(found[0].file, 'utf8'), mode: modeOf(configText(dirname(resolve(work)), work)) });
 };
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

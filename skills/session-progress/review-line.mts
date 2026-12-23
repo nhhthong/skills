@@ -1,139 +1,107 @@
-// The `Review:` line of a ticket: parse it, and decide whether the ticket may be delivered.
-// The forms it takes are defined in `review-code` (subagents, NOT RUN, waived) and `implement-ticket` step 5 (self, none).
+// The review gate: may this ticket be delivered? It reads three header lines of the ticket, each in a fixed form,
+// and refuses anything else with the forms it accepts. Prose in the ticket is never interpreted.
+//
+//   **Tier:** full
+//   **Contained:** no: the list route returns the same rows
+//   **Review:** subagents: Standards, Spec, Impact, Adversary
+//
+// `test-plan` writes the first two; `implement-ticket` step 5 and `review-code` write the third.
 
-type Line = { text: string; fenced: boolean };
+export type Tier = 'check' | 'light' | 'full';
+export type Mode = 'micromanagement' | 'empowerment' | 'unreadable';
 
-// Lines with a flag for fenced code, where a heading or a `Review:` is somebody's output and not the ticket's own.
-const linesOf = (text: string): Line[] => {
-  let fence = '';
-  return text.split(/\r?\n/).map((line) => {
-    const mark = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
-    if (!fence && mark) {
-      fence = mark;
-      return { text: line, fenced: true };
-    }
-    if (fence && mark && mark.startsWith(fence) && /^\s*(`+|~+)\s*$/.test(line)) {
-      fence = '';
-      return { text: line, fenced: true };
-    }
-    return { text: line, fenced: fence !== '' };
-  });
-};
+const CONTAINED_FORMS = '`yes: <file:line of each caller, or the search that found none>` or `no: <what it reaches>`';
+const REVIEW_FORMS = [
+  '`subagents: Standards, Spec, Impact, Adversary`',
+  '`subagents: Standards, Spec, Adversary` (Contained: yes)',
+  '`self` (tier light)',
+  '`none` (tier check)',
+  '`typed` (micromanagement)',
+  '`waived: <the user\'s words>`',
+  '`not-run: <reason>`',
+].join(', ');
 
-const sectionLines = (text: string, name: string): Line[][] => {
-  const found: Line[][] = [];
-  let open: Line[] | undefined;
-  for (const line of linesOf(text)) {
-    if (!line.fenced && /^## /.test(line.text)) {
-      open = new RegExp(`^## ${name}\\b`, 'i').test(line.text) ? [] : undefined;
-      if (open) found.push(open);
-    } else open?.push(line);
-  }
-  return found;
-};
-
-// The body of the first `## <name>` section, without its heading.
-export const section = (text: string, name: string): string =>
-  (sectionLines(text, name)[0] ?? []).map((l) => l.text).join('\n').trim();
-
-// Drop bold, code marks and a list bullet, so `- **Review:** x` and `**Review**: x` read the same.
-const plain = (line: string): string => line.replace(/[*`]/g, '').replace(/^\s*[-+]?\s*/, '').trimEnd();
-
-export type Mode = 'micromanagement' | 'empowerment';
+// A `Mode` line that is there but not understood is reported, never taken for the default.
 export const modeOf = (config: string): Mode | undefined => {
-  for (const line of config.split(/\r?\n/)) {
-    const mode = plain(line).match(/^Mode:\s*(micromanagement|empowerment)\b/i)?.[1].toLowerCase();
-    if (mode === 'micromanagement' || mode === 'empowerment') return mode;
-  }
-  return undefined;
+  const value = config.match(/^[\s*_-]*Mode\b[*_\s]*:(.*)$/m)?.[1];
+  if (value === undefined) return undefined;
+  const word = value.match(/^[\s*_`"']*(micromanagement|empowerment)(?![a-z])/i)?.[1].toLowerCase();
+  return word === 'micromanagement' || word === 'empowerment' ? word : 'unreadable';
 };
 
-// Every tier the plan names. More than one means the plan was changed without removing the old tier.
-export const tiersOf = (text: string): string[] => {
-  const lines = sectionLines(text, 'Test plan').flat();
-  const read = (from: Line[]): string[] => from.flatMap((l) => {
-    const value = plain(l.text).match(/^Tier:\s*(.*)$/i)?.[1] ?? '';
-    const tiers = value.match(/^(check|light|full)\b(?:\s*(?:->|→|=>|\/|\||to\b)\s*(check|light|full)\b)?/i);
-    return tiers ? tiers.slice(1).filter(Boolean).map((t) => t.toLowerCase()) : [];
-  });
-  // A plan pasted as one code block is read too.
-  const open = read(lines.filter((l) => !l.fenced));
-  return [...new Set(open.length ? open : read(lines))];
+type Field = { value: string } | { problem: string };
+
+// A header line, above the first `## `. Any spelling of it counts, so a stray second line cannot hide; only one form is valid.
+const field = (text: string, name: string): Field => {
+  const head = text.split(/^## /m)[0].split(/\r?\n/);
+  const lines = head.filter((l) => new RegExp(`^[\\s*_\`-]*${name}[*_\`\\s]*:`, 'i').test(l));
+  if (!lines.length) return { problem: `no **${name}:** line in the header` };
+  if (lines.length > 1) return { problem: `${lines.length} ${name} lines in the header: keep one` };
+  const value = lines[0].match(new RegExp(`^\\*\\*${name}:\\*\\*(.*)$`))?.[1].trim();
+  if (value === undefined) return { problem: `write the header line as **${name}:** <value>, found "${lines[0].trim()}"` };
+  return value === '' ? { problem: `**${name}:** is empty` } : { value };
 };
 
-// The last `Review:` line of `## Result`, with the lines it wraps onto.
-export const reviewOf = (text: string): string | undefined => {
-  const lines = sectionLines(text, 'Result').flat();
-  let found: string | undefined;
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].fenced) continue;
-    const first = plain(lines[i].text).match(/^Review:\s*(.*)$/i)?.[1];
-    if (first === undefined) continue;
-    found = first;
-    for (let next = lines[i + 1]; next && !next.fenced && next.text.trim(); next = lines[i + 1]) {
-      const wrapped = /[;|,]\s*$/.test(found) || /^\s+[^\s*+-]/.test(next.text);
-      if (!wrapped || /^#/.test(next.text)) break;
-      found = `${found} ${plain(next.text).trim()}`;
-      i++;
-    }
-  }
-  return found?.trim();
+// Text a person has to fill in: not empty, not the template, not a bare yes or dots.
+const isFilled = (text: string): boolean => {
+  const t = text.replace(/["'“”`]/g, '').trim();
+  return /[\p{L}\p{N}]/u.test(t) && !/^<[^<>]*>$/.test(t) && !/^(yes|no|ok|true|none|n\/a)\W*$/i.test(t);
 };
 
-export const reviewNotRun = (text: string): boolean => /^not run\b/i.test(reviewOf(text) ?? '');
-
-const AXES = ['Standards', 'Spec', 'Impact', 'Adversary'];
-const LENSES = /\b(timing|data|inputs|failure)\b/i;
-const EVIDENCE = ['seen', 'undone', 'contained'];
-
-// A field left as its `<template text>`, or holding nothing, is empty.
-const isEmpty = (value: string): boolean => {
-  const v = value.replace(/["'“”]/g, '').trim();
-  return v === '' || /^<.*>$/.test(v);
+// The reason a review did not run, from any spelling of `not-run`, so the stop is never missed.
+export const notRunReason = (text: string): string | undefined => {
+  const head = text.split(/^## /m)[0];
+  const reason = head.match(/^[\s*_`-]*Review[*_`\s]*:[\s*_`]*not[- ]run\b[:\s]*(.*)$/im)?.[1];
+  return reason === undefined ? undefined : reason.trim() || 'no reason given';
 };
 
-const subagentProblem = (review: string, tier: string): string | undefined => {
-  const [, axes = '', counts = ''] = review.split('|').map((f) => f.trim());
-  const ran = new Set<string>();
-  for (const item of axes.split(/,(?![^(]*\))/).map((a) => a.trim())) {
-    const [, axis, note = ''] = item.match(/^(\w+)(?:\s*\(([^)]*)\))?$/) ?? [];
-    if (!axis || !AXES.includes(axis) || /\b(no|not|none|skip\w*)\b/i.test(note)) return `Review: line has "${item}" where an axis that ran belongs`;
-    if (axis === 'Adversary' && !LENSES.test(note)) return 'Review: line names no lens for Adversary';
-    ran.add(axis);
-  }
-  const missing = AXES.filter((a) => !ran.has(a) && (tier === 'full' || a === 'Standards' || a === 'Spec'));
-  if (missing.length) return `Review: line does not name ${missing.join(', ')}`;
-  const n = counts.match(/^(\d+) act on, (\d+) fixed, (\d+) kept\b/i)?.slice(1).map(Number);
-  if (!n) return 'Review: line does not end with "<n> act on, <n> fixed, <n> kept"';
-  return n[0] === n[1] + n[2] ? undefined : `${n[0]} findings to act on, but ${n[1]} fixed and ${n[2]} kept`;
+export const tierOf = (text: string): Tier | undefined => {
+  const tier = field(text, 'Tier');
+  const value = 'value' in tier ? tier.value : undefined;
+  return value === 'check' || value === 'light' || value === 'full' ? value : undefined;
 };
 
-const evidenceProblem = (review: string, tier: string): string | undefined => {
-  const missing = EVIDENCE.filter((key) => {
-    const value = review.match(new RegExp(`(?:^|[;|,])\\s*${key}:\\s*([^;]*)`, 'i'))?.[1] ?? '';
-    return isEmpty(value) || /^(yes|ok|true|n\/a|-)\W*$/i.test(value.trim());
-  });
-  return missing.length ? `tier ${tier} gives no evidence for ${missing.join(', ')}` : undefined;
+// The user reviews this one by hand and has not done so yet.
+export const isTyped = (text: string): boolean => {
+  const review = field(text, 'Review');
+  return 'value' in review && review.value === 'typed';
+};
+
+const subagentProblem = ({ axes, tier, contained }: { axes: string; tier: Tier; contained: boolean }): string | undefined => {
+  if (axes === 'Standards, Spec, Impact, Adversary') return undefined;
+  if (axes === 'Standards, Spec, Adversary')
+    return contained ? undefined : 'Impact did not run, and **Contained:** is no';
+  if (axes === 'Standards, Spec' && tier !== 'full') return undefined;
+  return `"subagents: ${axes}" is not a complete review for tier ${tier}`;
 };
 
 // Why this ticket may not be delivered yet, or undefined when its review is recorded.
-export const reviewProblem = (text: string, mode: Mode | undefined): string | undefined => {
-  const review = reviewOf(text);
-  if (review !== undefined && reviewNotRun(text)) return `review did not run (${review}): the user decides`;
-  if (/^\*\*Type:\*\*\s*spike\b/m.test(text)) return undefined;
-  const waiver = review?.match(/^waived by user:(.*)$/i)?.[1];
-  if (waiver !== undefined) return isEmpty(waiver) ? 'the waiver does not quote the user' : undefined;
+export const reviewProblem = ({ text, mode }: { text: string; mode: Mode | undefined }): string | undefined => {
+  const stopped = notRunReason(text);
+  if (stopped) return `review did not run (${stopped}): the user decides`;
+  if (/^\*\*Type:\*\*\s*spike\b/m.test(text.split(/^## /m)[0])) return undefined;
 
-  const tiers = tiersOf(text);
-  if (!tiers.length) return 'no Tier line in ## Test plan: add the one dev:test-plan gives (a ticket with no test is `Tier: check`)';
-  if (tiers.length > 1) return `## Test plan names more than one tier (${tiers.join(', ')}): keep only the current one`;
-  const [tier] = tiers;
+  const tierField = field(text, 'Tier');
+  if ('problem' in tierField) return tierField.problem;
+  const tier = tierOf(text);
+  if (!tier) return `**Tier:** is check, light or full and nothing else, found "${tierField.value}"`;
 
-  const typed = sectionLines(text, 'Result').flat().some((l) => !l.fenced && /^(Applied:.*\b)?skip: review: typed\b/i.test(plain(l.text)));
-  if (typed && mode !== 'empowerment') return undefined;
-  if (review === undefined) return `tier ${tier} has no Review: line in ## Result`;
-  if (/^subagents\b/i.test(review)) return subagentProblem(review, tier);
-  if (tier === 'full') return `tier full needs a review by subagents, found "${review}"`;
-  if ((tier === 'light' && /^self\b/i.test(review)) || (tier === 'check' && /^(none|self)\b/i.test(review))) return evidenceProblem(review, tier);
-  return `Review: line is not in a known form for tier ${tier}: "${review}"`;
+  const containedField = field(text, 'Contained');
+  if ('problem' in containedField) return containedField.problem;
+  const [, answer, reason] = containedField.value.match(/^(yes|no): (.*)$/) ?? [];
+  if (!answer || !isFilled(reason)) return `**Contained:** is ${CONTAINED_FORMS}, found "${containedField.value}"`;
+  const contained = answer === 'yes';
+  if (tier !== 'full' && !contained) return `tier ${tier} needs **Contained:** yes; with no, the tier is full`;
+
+  const reviewField = field(text, 'Review');
+  if ('problem' in reviewField) return `${reviewField.problem}. Forms: ${REVIEW_FORMS}`;
+  const review = reviewField.value;
+  if (review.startsWith('subagents: ')) return subagentProblem({ axes: review.slice('subagents: '.length), tier, contained });
+  if (review.startsWith('waived: ')) return isFilled(review.slice('waived: '.length)) ? undefined : 'the waiver does not quote the user';
+  if (review === 'typed') {
+    if (mode === 'unreadable') return 'the Mode line of the config is not readable, so `typed` cannot be accepted';
+    return mode === 'empowerment' ? '`typed` is for micromanagement: under empowerment the agent runs the review' : undefined;
+  }
+  if ((review === 'none' && tier === 'check') || (review === 'self' && tier !== 'full')) return undefined;
+  return `"${review}" is not a review for tier ${tier}. Forms: ${REVIEW_FORMS}`;
 };

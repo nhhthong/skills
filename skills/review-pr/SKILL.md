@@ -23,7 +23,7 @@ Use this template for writing the PR body:
 
 ## Review
 
-<the ticket's `Review:` line; one per ticket when the PR carries several>
+<the value of the ticket's `**Review:**` line; one per ticket when the PR carries several>
 
 ## Merge Danger
 
@@ -60,7 +60,7 @@ Evidence is run on the current code, not described. A ticket's `## Result` alrea
 
 ### Review
 
-Copy the `Review:` line from each ticket's `## Result` as it stands, a waiver included. For tier `check`, write `none: tier check`; under `micromanagement` with no review yet, `not run yet`. With no ticket, say who or what reviewed the diff, or `none`. A ticket that says `NOT RUN` gets no pull request: stop and tell the user.
+Copy the value of the `**Review:**` line from each ticket's header, a waiver included, and the `Findings:` line under `## Result`. Write `none` as `none: tier check`, and `typed` as `not reviewed yet`. With no ticket, say who or what reviewed the diff, or `none`. A ticket that says `not-run` gets no pull request: stop and tell the user.
 
 ### Merge Danger
 

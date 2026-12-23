@@ -140,7 +140,7 @@ Gọi bằng `/<name>` trong Antigravity hoặc `/dev:<name>` trong Claude Code.
 
 **Review (Đánh giá)**: kiểm tra lại công việc
 
-- [`review-code`](skills/review-code/SKILL.md) (agent): Đánh giá theo Standards và Spec, bổ sung Impact và Adversary khi có thành phần khác đang đọc dữ liệu bị thay đổi.
+- [`review-code`](skills/review-code/SKILL.md) (agent): Đánh giá theo Standards và Spec, bổ sung Adversary cho ticket rủi ro và Impact khi thay đổi ảnh hưởng ra bên ngoài.
 - [`review-impact`](skills/review-impact/SKILL.md) (agent): Kiểm tra xem thay đổi có làm hỏng phần nào ngoài diff không, chứng minh bằng cách chạy code.
 - [`review-learn`](skills/review-learn/SKILL.md) (agent): Ghi chú bài học rút ra cho một ticket hoặc epic đã hoàn thành.
 - [`review-pr`](skills/review-pr/SKILL.md) (agent): Tạo nội dung PR gồm tóm tắt trực quan, bằng chứng và rủi ro khi merge.

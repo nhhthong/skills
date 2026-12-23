@@ -140,7 +140,7 @@ node skills/session-progress/state.mts --ticket T-4  # 查看單一工單、對�
 
 **Review（審查檢視）**：檢查產出品質
 
-- [`review-code`](skills/review-code/SKILL.md) (代理觸發): 依 Standards 與 Spec 審查；當既有程式會讀取被修改的資料時，額外執行 Impact 與 Adversary 審查。
+- [`review-code`](skills/review-code/SKILL.md) (代理觸發): 依 Standards 與 Spec 審查；高風險工單額外執行 Adversary；變更影響到外部時，再執行 Impact。
 - [`review-impact`](skills/review-impact/SKILL.md) (代理觸發): 透過實際執行程式碼，驗證變更是否影響 diff 以外的功能。
 - [`review-learn`](skills/review-learn/SKILL.md) (代理觸發): 為已完成的工單或 epic 整理學習筆記。
 - [`review-pr`](skills/review-pr/SKILL.md) (代理觸發): 產生 PR 說明：視覺化摘要、驗證證據與合併風險。

@@ -64,7 +64,7 @@ Done when you can list the notes that bind the ticket, the files you will touch,
 
 ### 3. Plan the proof
 
-Call the Skill tool with "dev:test-plan". Done when the plan is in the ticket file under `## Test plan`.
+Call the Skill tool with "dev:test-plan". Done when the plan is in the ticket file under `## Test plan`, and `**Tier:**` and `**Contained:**` are filled in its header.
 
 ### 4. Build
 
@@ -84,12 +84,14 @@ Done when every criterion is ticked and the proof is green on the current code, 
 
 ### 5. Review
 
-- **Tier `check`**: none, but write the evidence for the three yes answers that made it `check`: `Review: none | seen: <where a mistake shows>; undone: <why a revert is enough>; contained: <file:line of the callers, or the search that found none>`.
-- **`micromanagement`**: write `skip: review: typed` and name `/dev:review-code <ID>` next to the commit commands.
-- **`empowerment`, tier `light`**: read your own diff once (`git diff <Base>`) against the ticket's criteria and the repo's written standards. Fix what breaks a criterion; list the rest under `## Result`. No subagents. Then write the same evidence as `Review: self | seen: ...; undone: ...; contained: ...`.
-- **`empowerment`, tier `full`**: call the Skill tool with "dev:review-code" and the ticket id. Each Act on finding is fixed, or written under `## Result` with the reason it stays. The skill leaves a `Review: subagents | ...` line; reading your own diff never stands in for it.
-- **An answer you cannot back** makes a `check` or `light` ticket `full`: replace its `Tier:` line, add the tests, and review it as `full`.
-- **The review did not run** (`Review: NOT RUN: ...`): stop here and wait for the user, also in an `epic` or `all` loop. No commit, no pull request, no next ticket.
+Record the outcome on the `**Review:**` line of the ticket's header. It takes one of these values, alone on the line; notes go under `## Result`.
+
+- **Tier `check`**: no review. Write `none`.
+- **`micromanagement`, tier `light` or `full`**: write `typed` and name `/dev:review-code <ID>` next to the commit commands.
+- **`empowerment`, tier `light`**: read your own diff once (`git diff <Base>`) against the ticket's criteria and the repo's written standards. Fix what breaks a criterion; list the rest under `## Result`. No subagents. Write `self`.
+- **`empowerment`, tier `full`**: call the Skill tool with "dev:review-code" and the ticket id. Each Act on finding is fixed, or written under `## Result` with the reason it stays. The skill writes `subagents: <axes>`; reading your own diff never stands in for it.
+- **The change turned out wider than planned** (a caller, stored data or a shared record the plan missed): replace `**Contained:**` with `no: <what it reaches>` and `**Tier:**` with `full`, add the tests, and review it as `full`.
+- **The review did not run** (`not-run: <reason>`): stop here and wait for the user, also in an `epic` or `all` loop. No commit, no pull request, no next ticket. The gate refuses every ticket until the user decides.
 
 ### 6. Deliver and close
 
@@ -99,11 +101,11 @@ Done when every criterion is ticked and the proof is green on the current code, 
 node <skills folder>/session-progress/state.mts --can-deliver <ID>
 ```
 
-It must print `yes`. Anything else sends you back to step 5; never edit the `Review:` line just to pass. Without Node, check that `## Result` holds the line step 5 asks for.
+It must print `yes`. Anything else sends you back to step 5; never edit a header line just to pass. Without Node, compare the `**Tier:**`, `**Contained:**` and `**Review:**` lines with the forms above.
 
 One commit carries the code and the closed ticket file. Before committing, fill the ticket file:
 
-- `## Result`: the goal in one line, what changed; the proof command, the output lines that decide it, and the verdict (`VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`); pre-existing failures; decisions made (`ASK:` lines, `D-n` ids); follow-ups; the `Review:` line; the `Applied:` line and `skip:` lines. Do not write the commit hash: `git log --grep '<ID>'` finds it.
+- `## Result`: the goal in one line, what changed; the proof command, the output lines that decide it, and the verdict (`VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`); pre-existing failures; decisions made (`ASK:` lines, `D-n` ids); follow-ups; the review's findings and what became of each; the `Applied:` line and `skip:` lines. Do not write the commit hash: `git log --grep '<ID>'` finds it.
 - `Status`: under `empowerment` with delivery `commit`, `done`. In every other case `in-review`, turned to `done` when the user confirms the commit or merge, or when a later session finds the commit on the branch.
 - An `F-n` line confirmed by this ticket is appended again as `(confirmed)`.
 - In `.work/spec-index.md`, when it has them: the epic's line in `## Epics` gains this ticket's id and a gist of at most ten words; an `Infrastructure` row this ticket built says so.

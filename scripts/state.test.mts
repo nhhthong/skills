@@ -4,8 +4,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { brief, openIssues, overview, readNotes, readRequirements } from '../skills/session-progress/state.mts';
-import { modeOf, reviewProblem, section } from '../skills/session-progress/review-line.mts';
+import { brief, openIssues, overview, readNotes, readRequirements, section } from '../skills/session-progress/state.mts';
+import { modeOf, reviewProblem } from '../skills/session-progress/review-line.mts';
 
 const STATE = join(import.meta.dirname, '../skills/session-progress/state.mts');
 
@@ -146,105 +146,95 @@ test('brief: the ticket, its blockers, open criteria, requirement lines and only
   assert.equal(brief(work, 'T-99'), undefined);
 });
 
-const reviewed = (tier: string, result: string): string => `# T-1: x\n\n## Test plan\nTier: ${tier}\n\n## Result\n${result}\n`;
-const FULL = 'Review: subagents | Standards, Spec, Impact, Adversary (Failure, Data) | 3 act on, 2 fixed, 1 kept';
+const ALL = 'subagents: Standards, Spec, Impact, Adversary';
+const REACHES = 'no: the list route returns the same rows';
+const ALONE = 'yes: rg "exportCsv" src finds no caller';
+type Gate = { tier?: string; contained?: string; review?: string; extra?: string; body?: string; mode?: 'micromanagement' | 'empowerment' | 'unreadable' };
+const gated = ({ tier = 'full', contained = REACHES, review = ALL, extra = '', body = '' }: Gate): string =>
+  `# T-1: x\n\n**Type:** feature\n**Tier:** ${tier}\n**Contained:** ${contained}\n**Review:** ${review}\n${extra}\n- [x] It works\n\n## Test plan\n\n## Result\n${body}\n`;
+const gate = (g: Gate): string => reviewProblem({ text: gated(g), mode: g.mode ?? 'empowerment' }) ?? 'yes';
 
-test('review gate: tier full passes only on a subagent review with every axis, or a waiver by the user', () => {
-  assert.equal(reviewProblem(reviewed('full', FULL), 'empowerment'), undefined);
-  assert.equal(reviewProblem(reviewed('full', `- **${FULL.replace('Review:', 'Review:**')}`), 'empowerment'), undefined);
-  assert.equal(reviewProblem(reviewed('full', 'Review: waived by user: "ship it"'), 'empowerment'), undefined);
-  assert.match(reviewProblem(reviewed('full', 'Applied: dev:review-code (run inline, no subagents)'), 'empowerment')!, /no Review: line/);
-  assert.match(reviewProblem(reviewed('full', 'Review: inline, no subagents'), 'empowerment')!, /needs a review by subagents/);
-  assert.match(reviewProblem(reviewed('full', 'Review: self | seen: a; undone: b; contained: c'), 'empowerment')!, /needs a review by subagents/);
-  assert.match(reviewProblem(reviewed('full', 'Review: subagents | Standards, Spec | 0 act on'), 'empowerment')!, /Impact, Adversary/);
-  assert.match(reviewProblem(reviewed('full', 'Review: waived by user:'), 'empowerment')!, /does not quote the user/);
+test('review gate: which axes a full ticket needs follows Contained', () => {
+  assert.equal(gate({}), 'yes');
+  assert.equal(gate({ contained: ALONE, review: 'subagents: Standards, Spec, Adversary' }), 'yes');
+  assert.equal(gate({ contained: ALONE }), 'yes');
+  assert.match(gate({ review: 'subagents: Standards, Spec, Adversary' }), /Impact did not run/);
+  assert.match(gate({ contained: ALONE, review: 'subagents: Standards, Spec' }), /not a complete review/);
 });
 
-test('review gate: NOT RUN blocks in both modes until a later line replaces it', () => {
-  const stop = 'Review: NOT RUN: Agent tool denied';
-  assert.match(reviewProblem(reviewed('full', stop), 'empowerment')!, /did not run/);
-  assert.match(reviewProblem(reviewed('full', `skip: review: typed\n${stop}`), 'micromanagement')!, /did not run/);
-  assert.equal(reviewProblem(reviewed('full', `${stop}\n${FULL}`), 'empowerment'), undefined);
+test('review gate: only the fixed forms pass', () => {
+  for (const review of [
+    '', 'self', 'none', 'typed', 'inline', 'subagents', 'Subagents: Standards, Spec, Impact, Adversary',
+    'subagents unavailable, reviewed inline: Standards, Spec, Impact, Adversary',
+    'subagents: Standards, Spec, Impact (inline), Adversary', `${ALL} | Adversary not run`,
+    'waived: <the user\'s words>', 'waived: ""', 'waived: ...', 'not-run: no Agent tool', 'NOT RUN: no Agent tool',
+    '<added by /dev:implement-ticket; leave empty>',
+  ]) assert.notEqual(gate({ review }), 'yes', review);
+  assert.equal(gate({ review: 'waived: "cứ merge đi"' }), 'yes');
+  for (const tier of ['light, raised to full', 'light -> full', 'Full', '<check | light | full>']) assert.match(gate({ tier }), /Tier:\*\* is check/, tier);
+  for (const contained of ['yes', 'yes: ...', 'yes: <file:line of each caller, or the search that found none>', 'no', 'no: no'])
+    assert.match(gate({ contained }), /Contained:\*\* is/, contained);
 });
 
-test('review gate: light needs its evidence, check too, typed counts only under micromanagement', () => {
-  assert.equal(reviewProblem(reviewed('light', 'Review: self | seen: the label; undone: no stored data; contained: src/a.ts:4'), 'empowerment'), undefined);
-  assert.match(reviewProblem(reviewed('light', 'Review: self | seen: the label; undone: ; contained: src/a.ts:4'), 'empowerment')!, /evidence for undone/);
-  assert.equal(reviewProblem(reviewed('check', 'Review: none | seen: the build; undone: docs only; contained: rg found no caller'), 'empowerment'), undefined);
-  assert.equal(reviewProblem(reviewed('full', 'skip: review: typed'), 'micromanagement'), undefined);
-  assert.match(reviewProblem(reviewed('full', 'skip: review: typed'), 'empowerment')!, /no Review: line/);
-  assert.match(reviewProblem('# T-1: x\n\n## Result\n', 'empowerment')!, /no Tier line/);
+test('review gate: a second header line in any spelling is refused, and prose or fences below are not read', () => {
+  assert.match(gate({ extra: '**Review**: not-run: x' }), /did not run/);
+  assert.match(gate({ extra: 'Review: self' }), /2 Review lines/);
+  assert.match(gate({ extra: '- **Tier**: light' }), /2 Tier lines/);
+  assert.equal(gate({ body: '```npm test``` passed\nReview: pending moderation\n```\n## Changelog\nTier: light' }), 'yes');
+  assert.equal(reviewProblem({ text: gated({}).replace(/\n/g, '\r\n'), mode: 'empowerment' }), undefined);
 });
 
-test('review gate: the overview and the exit code show a stopped or missing review', () => {
-  const work = repo([{ id: 'T-1', nn: '01', status: 'in-progress' }, { id: 'T-2', nn: '02' }, { id: 'T-3', nn: '03', status: 'done' }]);
-  const put = (nn: string, id: string, status: string, result: string): void =>
-    writeFileSync(join(work, 'tickets/sync', `${nn}-${id}-slug.md`), ticket({ id, nn, status, result }).replace('- [ ] not a criterion', 'Tier: full'));
-  const gate = (id: string) => spawnSync(process.execPath, [STATE, work, '--can-deliver', id], { encoding: 'utf8' });
-  put('01', 'T-1', 'in-progress', 'Review: NOT RUN: Agent tool denied');
-  put('03', 'T-3', 'done', 'VERIFIED');
-  const out = overview(work);
-  assert.match(out, /Next: stopped: T-1 has no review/);
-  assert.match(out, /Looks wrong:\n- tier full, in-review or done with no recorded subagent review .*: T-3/);
-  assert.equal(gate('T-1').status, 1);
-  assert.equal(gate('T-99').status, 1);
-  put('01', 'T-1', 'in-progress', FULL);
-  assert.equal(gate('T-1').status, 0);
-  assert.match(gate('T-1').stdout, /T-1: yes/);
+test('review gate: check and light need Contained yes; typed is for micromanagement; a spike needs nothing', () => {
+  assert.equal(gate({ tier: 'check', contained: ALONE, review: 'none' }), 'yes');
+  assert.equal(gate({ tier: 'light', contained: 'yes: src/<Banner>.tsx:4', review: 'self' }), 'yes');
+  assert.equal(gate({ tier: 'light', contained: ALONE, review: 'subagents: Standards, Spec' }), 'yes');
+  assert.match(gate({ tier: 'check', review: 'none' }), /the tier is full/);
+  assert.match(gate({ tier: 'light', contained: ALONE, review: 'none' }), /not a review for tier light/);
+  assert.equal(gate({ review: 'typed', mode: 'micromanagement' }), 'yes');
+  assert.match(gate({ review: 'typed', mode: 'unreadable' }), /not readable/);
+  assert.equal(reviewProblem({ text: '# T-1: x\n\n**Type:** spike\n', mode: 'empowerment' }), undefined);
+  assert.match(reviewProblem({ text: '# T-1: x\n\n**Type:** task\n', mode: 'empowerment' })!, /no \*\*Tier:\*\* line/);
 });
 
-const SELF = 'Review: self | seen: the label; undone: no stored data; contained: src/a.ts:4';
-const gateOf = (plan: string, result: string): string =>
-  reviewProblem(`# T-1: x\n\n## Test plan (added by /dev:implement-ticket)\n${plan}\n\n## Result\n${result}\n`, 'empowerment') ?? 'yes';
-
-test('review gate: a line that says an axis did not run, or is still the template, is refused', () => {
-  for (const line of [
-    'Review: subagents | Standards, Spec | Impact and Adversary skipped',
-    'Review: subagents | Standards, Spec, Impact skipped, Adversary skipped | 0 act on, 0 fixed, 0 kept',
-    'Review: subagents | Standards, Spec, Impact, Adversary (no report) | 0 act on, 0 fixed, 0 kept',
-    'Review: subagents | Standards, Spec, Impact, Adversary (<lenses>) | <n> act on, <n> fixed, <n> kept',
-    FULL.replace('1 kept', '0 kept'),
-    'Review: waived by user: <their words>',
-    'Review: waived by user: ""',
-    'Follow-up: replaced `skip: review: typed`; review pending',
-    `${FULL}\n**Review**: NOT RUN: no Agent tool`,
-  ]) assert.notEqual(gateOf('Tier: full', line), 'yes', line);
-  assert.match(gateOf('Tier: light', 'Review: self | seen: <where a mistake shows>; undone: yes; contained: src/a.ts:4'), /seen, undone/);
-  assert.match(gateOf('Tier: check', 'skip: review: tier check'), /no Review: line/);
-  assert.match(gateOf('Tier: check', '```\n## Changelog\n```\nReview: not run: x'), /did not run/);
+test('mode: read from any plain, bold or code form; a line it cannot read is not the default', () => {
+  for (const line of ['- **Mode**: `empowerment`. x', '- **Mode:** `empowerment`', 'Mode: Empowerment', '**Mode**: _empowerment_', 'Mode: "empowerment"']) assert.equal(modeOf(line), 'empowerment', line);
+  assert.equal(modeOf('- **Mode**: `<micromanagement | empowerment>`'), 'unreadable');
+  assert.equal(modeOf('- **Delivery**: `pr`'), undefined);
 });
 
-test('review gate: a plan that names two tiers is refused, so an old tier cannot hide the new one', () => {
-  for (const plan of ['Tier: light -> full (no caller evidence)', 'Tier: light\nTier: full (corrected)', 'Tier: light\n\n## Test plan (corrected)\nTier: full'])
-    assert.match(gateOf(plan, SELF), /more than one tier/, plan);
-  assert.equal(gateOf('Tier: light (not full: one caller)', SELF), 'yes');
+test('review gate: not-run stops every delivery and every next step until it is resolved', () => {
+  const work = repo([{ id: 'T-1', nn: '01', status: 'done', result: 'VERIFIED' }, { id: 'T-2', nn: '02', status: 'in-progress' }, { id: 'T-3', nn: '03' }]);
+  const put = (nn: string, id: string, status: string, review: string): void =>
+    writeFileSync(join(work, 'tickets/sync', `${nn}-${id}-slug.md`), ticket({ id, nn, status, result: 'VERIFIED' }).replace('**Step:** build', `**Step:** review\n**Tier:** full\n**Contained:** ${REACHES}\n**Review:** ${review}`));
+  const deliver = (id: string) => spawnSync(process.execPath, [STATE, work, '--can-deliver', id], { encoding: 'utf8' });
+  put('01', 'T-1', 'done', 'not-run: Agent tool denied');
+  put('02', 'T-2', 'in-progress', ALL);
+  assert.match(overview(work), /Next: stopped: the review of T-1 did not run \(Agent tool denied\)/);
+  assert.match(brief(work, 'T-1')!, /STOP: work is stopped: the review of T-1/);
+  assert.equal(deliver('T-2').status, 1);
+  assert.match(deliver('T-2').stderr, /review of T-1 did not run/);
+  put('01', 'T-1', 'done', 'waived: ship it');
+  assert.equal(deliver('T-2').status, 0);
+  assert.match(overview(work), /Next: \/dev:implement-ticket T-2/);
+  assert.equal(deliver('T-99').status, 1);
+  assert.equal(deliver('').status, 1);
 });
 
-test('review gate: Markdown variants, wrapped lines and code fences do not block a good ticket', () => {
-  for (const plan of ['**Tier**: full', '- **Tier:** `full`', 'Tier: Full', '```\nTier: full\nSeams: x\n```', '```\n## Changelog\n```\nTier: full'])
-    assert.equal(gateOf(plan, FULL), 'yes', plan);
-  for (const result of [
-    FULL.replace('Review:', '**Review**:'),
-    `\`\`\`\n## Changelog\n\`\`\`\n${FULL}`,
-    `${FULL}\n\`\`\`\nReview: pending moderation\n\`\`\``,
-    FULL.replace('Impact, ', 'Impact,\n  '),
-    'Review: Waived by user: "ship it"',
-  ]) assert.equal(gateOf('Tier: full', result), 'yes', result);
-  assert.equal(gateOf('Tier: light', 'Review: **self** | **seen**: a;\n  undone: b;\n  contained: c'), 'yes');
-  assert.equal(reviewProblem(reviewed('full', FULL).replace(/\n/g, '\r\n'), 'empowerment'), undefined);
-  assert.equal(reviewProblem('# T-1: x\n\n**Type:** spike\n\n## Result\n', 'empowerment'), undefined);
+test('overview: full tickets without a recorded review, old ones included, and those left to the user', () => {
+  const work = repo([{ id: 'T-1', nn: '01', status: 'done', result: 'VERIFIED' }]);
+  const file = join(work, 'tickets/sync/01-T-1-slug.md');
+  const base = ticket({ id: 'T-1', nn: '01', status: 'done', result: 'VERIFIED' });
+  writeFileSync(file, base.replace('- [ ] not a criterion', 'Tier: full'));
+  assert.match(overview(work), /tier full, in-review or done with no recorded subagent review .*: T-1/);
+  writeFileSync(file, base.replace('**Step:** build', `**Tier:** full\n**Contained:** ${REACHES}\n**Review:** typed`));
+  assert.match(overview(work), /with no recorded subagent review .*: T-1/);
+  writeFileSync(join(work, '../docs/agents/workflow.md'), '- **Mode**: `micromanagement`\n');
+  assert.match(overview(work), /Your review, not done yet:\n- \/dev:review-code T-1/);
+  assert.doesNotMatch(overview(work), /Looks wrong/);
 });
 
-test('mode: read from any bold or code form, and unset in the template', () => {
-  for (const line of ['- **Mode**: `empowerment`. x', '- **Mode:** `empowerment`', 'Mode: Empowerment', '**Mode**: **empowerment**']) assert.equal(modeOf(line), 'empowerment', line);
-  assert.equal(modeOf('- **Mode**: `<micromanagement | empowerment>`'), undefined);
-});
-
-test('review gate: NOT RUN stops the overview from any status, and a shared id is refused', () => {
-  const work = repo([{ id: 'T-1', nn: '01', status: 'done', result: 'VERIFIED\nReview: NOT RUN: no tool' }, { id: 'T-2', nn: '02' }]);
-  assert.match(overview(work), /Next: stopped: T-1 has no review/);
-  const twice = repo([{ id: 'T-1', nn: '01', result: SELF }, { id: 'T-1', nn: '01', epic: 'tracked' }]);
-  const run = spawnSync(process.execPath, [STATE, twice, '--can-deliver', 'T-1'], { encoding: 'utf8' });
+test('delivery: an id shared by two tickets is refused', () => {
+  const run = spawnSync(process.execPath, [STATE, repo([{ id: 'T-1', nn: '01' }, { id: 'T-1', nn: '01', epic: 'tracked' }]), '--can-deliver', 'T-1'], { encoding: 'utf8' });
   assert.equal(run.status, 1);
   assert.match(run.stderr, /2 tickets have this id/);
 });

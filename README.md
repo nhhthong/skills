@@ -140,7 +140,7 @@ Invoke with `/<name>` in Antigravity or `/dev:<name>` in Claude Code. **You type
 
 **Review**: check the work
 
-- [`review-code`](skills/review-code/SKILL.md) (agent): Standards and Spec, plus Impact and Adversary when something already reads the changed data.
+- [`review-code`](skills/review-code/SKILL.md) (agent): Standards and Spec, plus Adversary for risky tickets and Impact when the change reaches outside itself.
 - [`review-impact`](skills/review-impact/SKILL.md) (agent): What a change breaks outside its diff, proven by running code.
 - [`review-learn`](skills/review-learn/SKILL.md) (agent): Learning note for a finished ticket or epic.
 - [`review-pr`](skills/review-pr/SKILL.md) (agent): PR body: summary visual, evidence, merge danger.
