@@ -5,7 +5,7 @@
 //
 // Defaults: tickets dir `.work/tickets`, spec `.work/spec-index.md` when it exists. Problems are reported for the
 // named epic only, or, with no epic, for every folder but `tracked/` and `external/`. Exit 0 means no problem.
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +22,13 @@ export type Ticket = {
 };
 
 export type Options = { epic?: string; spec?: string; covers?: string[] };
+
+// Whether this module is the script being run. Node resolves symlinks in `import.meta.url` but not in `argv[1]`,
+// and the skills folder may be installed as a symlink, so both sides are compared as real paths.
+export const isMain = (moduleUrl: string): boolean => {
+  const script = process.argv[1];
+  return script !== undefined && existsSync(script) && realpathSync(fileURLToPath(moduleUrl)) === realpathSync(script);
+};
 
 const HEADERS = ['Type', 'Parent', 'Requirements', 'Blocked by', 'Status', 'New infrastructure'];
 // Every ticket that builds something says where it lands and what shows it done.
@@ -55,6 +62,28 @@ export const readSpec = (text: string): Map<string, string> => {
   return spec;
 };
 
+// The stories of a full spec ("R1.1. As a ..."), and its open points. A story is decided unless an open point names it;
+// an open point that holds a ✅ is settled.
+export const readFullSpec = (text: string): { stories: { code: string; text: string; status: string }[]; points: string[] } => {
+  const body = (name: string): string[] =>
+    text.split(/^## /m).slice(1).filter((s) => s.toLowerCase().startsWith(name)).flatMap((s) => s.split(/\r?\n/).slice(1));
+  const points = body('open points').filter((l) => /^\s*([-*]|\d+\.)\s/.test(l) && !l.includes('✅'))
+    .map((l) => l.replace(/^\s*([-*]|\d+\.)\s+/, '').trim()).filter((l) => !/^none\b/i.test(l));
+  const held = new Set(points.flatMap((l) => l.match(/\bR\d+\.\d+\b/g) ?? []));
+  const stories = body('user stories').flatMap((l) => {
+    const m = l.match(/^\s*(?:[-*]\s+)?(?:\*\*)?(R\d+\.\d+)\b[.:]?(?:\*\*)?\s*(.*)$/);
+    return m ? [{ code: m[1], text: m[2].trim(), status: held.has(m[1]) ? '⚠️ open point' : '✅' }] : [];
+  });
+  return { stories, points };
+};
+
+// Every full spec in the work dir: `spec.md` and `spec-<name>.md`.
+export const readFullSpecs = (work: string): ReturnType<typeof readFullSpec> => {
+  const files = existsSync(work) ? readdirSync(work).filter((f) => /^spec(-.*)?\.md$/.test(f) && f !== 'spec-index.md').sort() : [];
+  const all = files.map((f) => readFullSpec(readFileSync(join(work, f), 'utf8')));
+  return { stories: all.flatMap((s) => s.stories), points: all.flatMap((s) => s.points) };
+};
+
 // Folders `implement-ticket` writes for tickets from elsewhere; their names follow the other tracker.
 const OUTSIDE = new Set(['tracked', 'external']);
 
@@ -63,7 +92,8 @@ const OUTSIDE = new Set(['tracked', 'external']);
 export const inScopeDir = (epic: string | undefined) => (relDir: string): boolean =>
   epic ? relDir === epic : !OUTSIDE.has(relDir.split(/[\\/]/)[0]);
 
-export const readTickets = (dir: string, inScope: (relDir: string) => boolean = () => true): { tickets: Ticket[]; problems: string[] } => {
+export const readTickets = (dir: string, inScope: (relDir: string) => boolean = () => true): { tickets: Ticket[]; problems: string[]; misnamed: string[] } => {
+  const misnamed: string[] = [];
   const tickets: Ticket[] = [];
   const problems: string[] = [];
   const files = readdirSync(dir, { recursive: true, encoding: 'utf8' })
@@ -75,6 +105,7 @@ export const readTickets = (dir: string, inScope: (relDir: string) => boolean = 
     const m = name.match(FILE);
     const report = inScope(dirname(rel));
     if (!m) {
+      misnamed.push(file);
       if (report) problems.push(`${file}: file name is not <NN>-<ID>-<slug>.md`);
       continue;
     }
@@ -103,7 +134,7 @@ export const readTickets = (dir: string, inScope: (relDir: string) => boolean = 
     if (!STATUSES.has(t.status)) problems.push(`${file}: Status "${t.status}" is not ready, in-progress, in-review, waiting, done or dropped`);
     if (t.type !== 'spike' && t.criteria === 0) problems.push(`${file}: no acceptance criterion (- [ ] line)`);
   }
-  return { tickets, problems };
+  return { tickets, problems, misnamed };
 };
 
 export const checkTickets = (dir: string, opts: Options = {}): string[] => {
@@ -123,7 +154,8 @@ export const checkTickets = (dir: string, opts: Options = {}): string[] => {
     if (seen) problems.push(`${t.file}: number ${String(t.nn).padStart(2, '0')} is also used by ${seen.file}`);
     else byNn.set(key, t);
   }
-  const spec = opts.spec && existsSync(opts.spec) ? readSpec(readFileSync(opts.spec, 'utf8')) : undefined;
+  const spec = opts.spec && existsSync(opts.spec) ? readSpec(readFileSync(opts.spec, 'utf8')) : new Map<string, string>();
+  if (opts.spec) for (const s of readFullSpecs(dirname(opts.spec)).stories) if (!spec.has(s.code)) spec.set(s.code, s.status);
   const live = (t: Ticket): boolean => t.status !== 'dropped';
 
   // Every ticket reachable through Blocked by, for the spike check.
@@ -147,7 +179,8 @@ export const checkTickets = (dir: string, opts: Options = {}): string[] => {
       else if (bt.epic === t.epic && bt.nn !== undefined && t.nn !== undefined && bt.nn >= t.nn)
         problems.push(`${t.file}: blocked by ${b}, which is numbered after it (blockers first)`);
     }
-    if (!spec || !live(t)) continue;
+    // An index with no requirement (a full spec kept on the tracker leaves only `## Epics`) has nothing to check against.
+    if (!spec.size || !live(t)) continue;
     for (const c of t.requirements) {
       const status = spec.get(c);
       if (status === undefined) problems.push(`${t.file}: requirement ${c} is not in the spec index`);
@@ -190,7 +223,7 @@ export const checkTickets = (dir: string, opts: Options = {}): string[] => {
   return problems;
 };
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const flag = (name: string): string | undefined => {
     const i = args.indexOf(name);

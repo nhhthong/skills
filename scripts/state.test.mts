@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brief, openIssues, overview, readNotes, readRequirements, section } from '../skills/session-progress/state.mts';
@@ -252,4 +252,47 @@ test('delivery: an id shared by two tickets is refused', () => {
   const run = spawnSync(process.execPath, [STATE, repo([{ id: 'T-1', nn: '01' }, { id: 'T-1', nn: '01', epic: 'tracked' }]), '--can-deliver', 'T-1'], { encoding: 'utf8' });
   assert.equal(run.status, 1);
   assert.match(run.stderr, /2 tickets have this id/);
+});
+
+test('scripts run from a symlinked skills folder', () => {
+  const work = repo([{ id: 'T-1', nn: '01' }]);
+  const link = join(work, '../skills');
+  symlinkSync(join(import.meta.dirname, '../skills'), link);
+  const run = (...args: string[]) => spawnSync(process.execPath, args, { encoding: 'utf8' });
+  const gateRun = run(join(link, 'session-progress/state.mts'), work, '--can-deliver', 'T-1');
+  assert.equal(gateRun.status, 1);
+  assert.match(gateRun.stderr, /can-deliver: T-1: NO/);
+  assert.match(run(join(link, 'plan-tickets/check-tickets.mts'), join(work, 'tickets')).stdout, /check-tickets: /);
+});
+
+test('tracker tickets: GH-12 is read, a bare number is reported', () => {
+  const work = repo([{ id: 'GH-12', nn: '01', epic: 'tracked' }]);
+  assert.match(overview(work), /Ready:\n- GH-12 /);
+  writeFileSync(join(work, 'tickets/tracked/13-export.md'), ticket({ id: '#13', nn: '01' }));
+  assert.match(overview(work), /Looks wrong:\n- .*13-export\.md is not read as a ticket: .*GH-12/);
+  assert.match(spawnSync(process.execPath, [STATE, work, '--can-deliver', '13'], { encoding: 'utf8' }).stderr, /no ticket file.*13-export\.md/);
+});
+
+test('overview: a ticket in review does not hide the ready one, and is next only when nothing is ready', () => {
+  const review = [{ id: 'T-1', nn: '01', status: 'in-review' }, { id: 'T-2', nn: '02', status: 'in-review' }];
+  const out = overview(repo([...review, { id: 'T-3', nn: '03' }]));
+  assert.match(out, /Next: \/dev:implement-ticket T-3$/);
+  assert.match(out, /In review, .*:\n- T-1 .*\n- T-2 /);
+  assert.doesNotMatch(out, /at once|In progress:/);
+  assert.match(overview(repo([...review, { id: 'T-3', nn: '03', blocked: 'T-1' }])), /Next: \/dev:implement-ticket T-1 \(in review/);
+});
+
+test('full spec: its stories count as requirements, and an uncut epic is next', () => {
+  const work = repo([{ id: 'T-1', nn: '01', status: 'done', req: 'R1.1', result: 'VERIFIED' }]);
+  writeFileSync(join(work, 'spec-index.md'), '## Epics\n- a: R1.1. done. T-1\n- b: R1.2. not cut.\n');
+  assert.match(overview(work), /Next: \/dev:plan-tickets \(an epic is not cut yet\)/);
+  const spec = (points: string): void => writeFileSync(join(work, 'spec.md'), `## User Stories\n\nR1.1. As a user, I log in\n\nR1.2. As a user, I export\n\n## Open Points\n\n${points}\n`);
+  spec('- none');
+  assert.match(overview(work), /Decided, no ticket yet: R1\.2\n[^]*Next: \/dev:plan-tickets \(decided/);
+  assert.match(brief(work, 'T-1')!, /- R1\.1 ✅: As a user, I log in/);
+  spec('- Which format for R1.2? Owed by product.');
+  assert.match(overview(work), /Open points:\n- Which format[^]*Next: nothing left to work: what remains waits/);
+  rmSync(join(work, 'spec-index.md'));
+  spec('- ✅ R1.2 is CSV.');
+  assert.match(overview(work), /Decided, no ticket yet: R1\.2/);
 });

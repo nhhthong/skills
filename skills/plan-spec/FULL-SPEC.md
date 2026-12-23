@@ -51,7 +51,7 @@ A list of testing decisions that were made. Include:
 
 ## Open Points
 
-Each undecided item as a question, who owes the answer, and since when.
+One `- ` line per undecided item: the question, the story codes it holds back (`R1.3`), who owes the answer, and since when. A story no open point names counts as decided. Start a settled line with ✅.
 
 ## Out of Scope
 

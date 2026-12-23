@@ -2,6 +2,15 @@
 
 Built on [Matt Pocock's skills](https://github.com/mattpocock/skills); v2 ideas from [Lauren Tan's pstack](https://github.com/cursor/plugins/tree/main/pstack). [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+- `test-plan` and `wizard` install with `npx skills add` again: their descriptions were invalid YAML. `npm run check` now catches it.
+- `state.mts` and `check-tickets.mts` run from a symlinked skills folder instead of printing nothing and exiting 0.
+- Tracker tickets have the ids `GH-12` and `GL-12`; a file the scripts cannot read as a ticket is reported.
+- A ticket in review no longer hides the next ready one.
+- Full specs (`spec.md`) are read by the state command and the linter, so later epics are not skipped.
+- `--branch` for `--can-deliver` and `--snapshot`; `implement-spec` uses it, so the gate compares the integration branch.
+
 ## [2.4.0] - 2026-12-23
 
 A review that did not happen can no longer pass as one.

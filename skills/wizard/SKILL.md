@@ -1,6 +1,6 @@
 ---
 name: wizard
-description: Generate an interactive Node script that walks you through steps only a human can do: provisioning, credentials and CI secrets, a third-party dashboard, a one-off migration or cutover.
+description: "Generate an interactive Node script that walks you through steps only a human can do: provisioning, credentials and CI secrets, a third-party dashboard, a one-off migration or cutover."
 disable-model-invocation: true
 ---
 

@@ -24,7 +24,7 @@ Work from whatever is already in the conversation context. If the user passes a 
 - The source already divides the work into phases with completion criteria (a roadmap): each phase is an epic. Write nothing for the epics, say you skipped the step, and cut tickets for the phase being worked next.
 - No such structure: group the requirements by area of the business, not by directory. Size follows the source: up to about 12 requirements is **one epic**; beyond that, 2 to 10 epics. In a repo with no code, the first ticket of the first epic carries the scaffold (toolchain, start and test commands, one smoke check) together with its first real behaviour; a skeleton is never an epic of its own. Write the epics to `## Epics` in the spec index, one line each, and go on. Ask only when two groupings fit equally well.
 
-Cut tickets only for the epic about to be worked. Later epics stay as lines in `## Epics` until their turn: the turn comes when no ticket is ready and the state output (`node <skills folder>/session-progress/state.mts`) lists `Decided, no ticket yet`.
+Cut tickets only for the epic about to be worked. Later epics stay as lines in `## Epics` until their turn: the turn comes when no ticket is ready and the state output (`node <skills folder>/session-progress/state.mts`) lists `Decided, no ticket yet` or names this skill on its `Next:` line.
 
 ### 3. Explore the codebase (optional)
 

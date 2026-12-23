@@ -10,10 +10,11 @@ Before any commit, push, pull request or printed delivery command of reviewed wo
 node <skills folder>/session-progress/state.mts --can-deliver <ID>
 ```
 
-It must print `yes`. It checks the `Tier`, `Contained` and `Review` lines of the ticket, and, for a `self` or `subagents:` review, that the code is still what `Reviewed` names. `typed`, `waived` and `none` carry no id, so the code is not compared.
+It must print `yes`: no output is a refusal, whatever the exit code. It checks the `Tier`, `Contained` and `Review` lines of the ticket, and, for a `self` or `subagents:` review, that the code is still what `Reviewed` names. `typed`, `waived` and `none` carry no id, so the code is not compared.
 
 - A missing or wrong `Tier` or `Contained` line, as in a ticket from before 2.4.0, is written as step 2 of `dev:test-plan` says.
 - Code changed since the review: "Fixes after a review" in `dev:review-code` (a `self` review: read the change yourself).
+- `is on <branch>, not on <branch>` (only with `--branch`): check out the named branch in the checkout that holds `.work/`, then run it again.
 - Anything else goes back to the review.
 
 Never edit a header line just to pass. Without Node, compare the `**Tier:**`, `**Contained:**` and `**Review:**` lines with the forms in step 5 of [implement-ticket](SKILL.md), and write no `**Reviewed:**` line.

@@ -19,6 +19,10 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 Create a GitHub issue.
 
+## Ticket ids
+
+GitHub issue 12 has the id `GH-12` in local ticket files, notes and commit titles: `.work/tickets/tracked/GH-12-<slug>.md`. Pass the bare number to the CLI. The scripts read no file named by a bare number.
+
 ## When a skill says "fetch the relevant ticket"
 
 Read it as in **Read an issue** above.

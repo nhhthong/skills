@@ -85,3 +85,17 @@ test('gate: a snapshot git cannot take refuses delivery', () => {
   writeFileSync(join(root, 'app.js'), 'changed\n');
   assert.match(deliveryProblem(work, 'T-1')!, /cannot snapshot/);
 });
+
+test('gate: --branch refuses when the reviewed checkout is not on the delivered branch', () => {
+  const { root, work, git, review } = repo();
+  const run = (...args: string[]) => spawnSync(process.execPath, [STATE, work, ...args], { encoding: 'utf8' });
+  git('branch', 'integ');
+  review();
+  assert.equal(run('--can-deliver', 'T-1').status, 0);
+  assert.match(run('--can-deliver', 'T-1', '--branch', 'integ').stderr, /NO: .* is on .*, not on integ/);
+  assert.equal(run('--snapshot', '--branch', 'integ').status, 1);
+  assert.equal(run('--can-deliver', 'T-1', '--branch').status, 1);
+  git('switch', '-q', 'integ');
+  assert.equal(run('--can-deliver', 'T-1', '--branch', 'integ').status, 0);
+  assert.equal(run('--snapshot', '--branch', 'integ').stdout.trim(), codeTree(root));
+});
