@@ -2,7 +2,7 @@
 
 Built on [Matt Pocock's skills](https://github.com/mattpocock/skills); v2 ideas from [Lauren Tan's pstack](https://github.com/cursor/plugins/tree/main/pstack). [Semantic Versioning](https://semver.org/).
 
-## [2.5.0] - 2026-12-23
+## [Unreleased]
 
 The gate runs the proof instead of believing it.
 
