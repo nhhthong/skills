@@ -44,7 +44,7 @@ Read [SEQUENCE.md](SEQUENCE.md) only for a sweep or migration, a bug ticket, or 
 
 - **A ticket id.** Read its file (the `--ticket` output names it). A ticket that exists only on the tracker: read it there and write `.work/tickets/tracked/<ID>-<slug>.md` in the template of [TICKET.md](../plan-tickets/TICKET.md), with a `Tracker:` line holding its URL.
 - **Pasted ticket text.** Write it as `.work/tickets/external/<ID>-<slug>.md`, with the id it already has: `Type` (a guess you state), `Requirements: none`, `Blocked by: None`, the acceptance criteria from the text, and `Files:` and `Proof:` once step 1 has found them.
-- **Nothing.** Resume the ticket the state output lists under `In progress`. With none, say so and suggest `/dev:session-progress`. Read its last `Step:` and `## Result`, compare with `git status` and `git diff --stat`, and **run the tests before writing more code**: the file can be one step behind the working tree. Continue from the recorded step instead of redoing finished ones, and trust a recorded claim only once the rerun proof agrees with it. A ticket at `Status: in-review` whose commit exists is closed as `done` once the gate in step 6 prints `yes`; on `NO`, go to step 5.
+- **Nothing.** Resume the ticket the state output lists under `In progress`. With none, say so and suggest `/dev:session-progress`. Read its last `Step:` and `## Result`, compare with `git status` and `git diff --stat`, and **run the tests before writing more code**: the file can be one step behind the working tree. Continue from the recorded step instead of redoing finished ones, and trust a recorded claim only once the rerun proof agrees with it. A ticket at `Status: in-review` whose commit exists is closed as `done` as [DELIVER.md](DELIVER.md) says under "Closing"; on `NO`, go to step 5.
 - **`epic <slug>` or `all`** (only under `empowerment`). Work the ready tickets one after another (the state output's `Ready` list, lowest number first), each through steps 0 to 7. An in-progress ticket is resumed first. Skip a ticket at `Status: waiting`.
 
 Set `Status: in-progress`. Then **restate the goal** in three lines: what the user wants (the outcome, not the method), the problem in the code today, the smallest change you expect. When what you find later rules out the request as written, stop and say so instead of building around it.
@@ -86,28 +86,22 @@ Done when every criterion is ticked and the proof is green on the current code, 
 
 Record the outcome on the `**Review:**` line of the ticket's header. It takes one of these values, alone on the line; notes go under `## Result`.
 
-- **The line already holds `waived: ...`, or `subagents: ...` for the diff as it stands** (a resumed ticket): keep it and go to step 6. Never replace a waiver.
+- **The line already holds `waived: ...`, or `subagents: ...` with `**Reviewed:**` equal to what `state.mts --snapshot` prints now** (a resumed ticket): keep it and go to step 6. Never replace a waiver. `subagents:` with another id: the code changed since; see "Fixes after a review" in `dev:review-code`.
 - **Tier `check`**: no review. Write `none`.
 - **`micromanagement`, tier `light` or `full`**: write `typed` and name `/dev:review-code <ID>` next to the commit commands.
-- **`empowerment`, tier `light`**: read your own diff once (`git diff <Base>`) against the ticket's criteria and the repo's written standards. Fix what breaks a criterion; list the rest under `## Result`. No subagents. Write `self`.
-- **`empowerment`, tier `full`**: call the Skill tool with "dev:review-code" and the ticket id. Each Act on finding is fixed, or written under `## Result` with the reason it stays. The skill writes `subagents: <axes>`; reading your own diff never stands in for it.
+- **`empowerment`, tier `light`**: take the snapshot (`node <skills folder>/session-progress/state.mts --snapshot`) and read `git diff <Base> <id> -- . ':(exclude).work'`, which holds the new files too, against the ticket's criteria and the repo's written standards. Fix what breaks a criterion, then snapshot again and read that change; list the rest under `## Result`. No subagents. Write `self`, and the id you last read on `**Reviewed:**`.
+- **`empowerment`, tier `full`**: call the Skill tool with "dev:review-code" and the ticket id. Each Act on finding is fixed, or written under `## Result` with the reason it stays. The skill writes `subagents: <axes>` and `**Reviewed:**`; reading your own diff never stands in for it. Code edited after that, a fix included, is reviewed again as the skill's "Fixes after a review" says.
 - **The change turned out wider than planned** (a caller, stored data or a shared record the plan missed): replace `**Contained:**` with `no: <what it reaches>` and `**Tier:**` with `full`, add the tests, and review it as `full`.
 - **The review did not run** (`not-run: <reason>`): stop here and wait for the user, also in an `epic` or `all` loop. No commit, no pull request, no next ticket. The gate refuses every ticket until the user decides.
 
 ### 6. Deliver and close
 
-**Gate.** Before setting `Status` to `in-review` or `done`, and before any commit, push, pull request or printed delivery command, run
-
-```
-node <skills folder>/session-progress/state.mts --can-deliver <ID>
-```
-
-It must print `yes`. A missing or wrong `Tier` or `Contained` line, as in a ticket from before 2.4.0, is written as step 2 of `dev:test-plan` says. Anything else sends you back to step 5; never edit a header line just to pass. Without Node, compare the `**Tier:**`, `**Contained:**` and `**Review:**` lines with the forms above.
+**Gate.** Read [DELIVER.md](DELIVER.md) and pass its gate before any commit, push, pull request or printed delivery command, and before setting `Status` to `in-review` or `done`. A `NO` sends you back to step 5.
 
 One commit carries the code and the closed ticket file. Before committing, fill the ticket file:
 
 - `## Result`: the goal in one line, what changed; the proof command, the output lines that decide it, and the verdict (`VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`); pre-existing failures; decisions made (`ASK:` lines, `D-n` ids); follow-ups; the review's findings and what became of each; the `Applied:` line and `skip:` lines. Do not write the commit hash: `git log --grep '<ID>'` finds it.
-- `Status`: under `empowerment` with delivery `commit`, `done`. In every other case `in-review`, turned to `done` when the user confirms the commit or merge, or when a later session finds the commit on the branch.
+- `Status`: under `empowerment` with delivery `commit`, `done`. In every other case `in-review`, turned to `done` when the user confirms the commit or merge, or when a later session finds the commit on the branch. Closing that way follows [DELIVER.md](DELIVER.md), "Closing".
 - An `F-n` line confirmed by this ticket is appended again as `(confirmed)`.
 - In `.work/spec-index.md`, when it has them: the epic's line in `## Epics` gains this ticket's id and a gist of at most ten words; an `Infrastructure` row this ticket built says so.
 

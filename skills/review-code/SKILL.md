@@ -81,6 +81,8 @@ The `Subagents` line in `workflow.md` says whether the user has asked for these 
 - No such line, `Mode: empowerment`: choosing that mode covers it. Add the line with `allowed`, and go on.
 - `ask first`, or no such line under `micromanagement`: ask now and wait for the user's own answer, unless they already asked for sub-agents in this session. A no is a sub-agent that cannot be started.
 
+**Snapshot first.** Just before the first call, run `node <skills folder>/session-progress/state.mts --snapshot` (`<skills folder>` is the parent of the folder this file was loaded from) and keep the id: it is the code this review reads.
+
 Issue the sub-agent calls together, in the foreground, and collect the reports they return. Spawn the Standards, Spec and Impact sub-agents on the `review` entry of the `Models:` line in `workflow.md`. The Standards and Spec prompts include the finding format from [JUDGMENT.md](JUDGMENT.md), pasted in full; the Impact sub-agent keeps the Reply format of `review-impact`.
 
 **Standards sub-agent prompt** should include:
@@ -122,9 +124,21 @@ The review covers the ticket you were given, or, for a commit or branch, every t
 
 ```
 **Review:** subagents: Standards, Spec, Impact, Adversary
+**Reviewed:** <the id from step 5>
 ```
 
 An axis counts when its sub-agent reported; a reused `review-impact` reply counts as Impact. With no spec, Spec has nothing to report and no ticket to record on. Under `## Result` add `Findings: <n> act on, <n> fixed, <n> kept`, with the lenses used and the reason for each one kept.
+
+## Fixes after a review
+
+`Reviewed:` names the code the sub-agents read. The gate refuses once the code differs, so a fix made after the reports is not delivered unread. When the only change since is fixes:
+
+1. Take a new snapshot.
+2. Spawn one sub-agent on the `review` model with `git diff <Reviewed> <new id>`, the findings it is meant to fix, and: "Does each fix do what its finding asks? What does this change break?"
+3. Judge the reply as step 6 does. A new Act on finding is fixed and goes round again; a second round that still has one goes to the user.
+4. Write the new id on `**Reviewed:**` of every ticket the review covered. The `Review:` line stays.
+
+A change that reaches something new (a route, stored data, a shared record), or work beyond the findings, gets the whole review again. A sub-agent that cannot start is **No sub-agents, no review**.
 
 ## Why separate axes
 

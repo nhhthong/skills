@@ -94,7 +94,7 @@ claude plugin update dev@nhhthong-skills
 ```bash
 node skills/session-progress/state.mts               # 顯示設定、git 狀態、epic、工單、未決事項與下一步指令
 node skills/session-progress/state.mts --ticket T-4  # 查看單一工單、對應需求條目與相關約束筆記
-node skills/session-progress/state.mts --can-deliver T-4  # 該工單能否交付？缺少審查時以 1 結束
+node skills/session-progress/state.mts --can-deliver T-4  # 該工單能否交付？缺少審查或自審、子代理審查後程式碼有變動時以 1 結束（已提交的工單用 --can-close，不比對程式碼）
 ```
 
 ## 技能列表
