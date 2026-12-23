@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { brief, openIssues, overview, readNotes, readRequirements, section } from '../skills/session-progress/state.mts';
+import { brief, openIssues, overview, readNotes, readRequirements, reviewProblem, section } from '../skills/session-progress/state.mts';
+
+const STATE = join(import.meta.dirname, '../skills/session-progress/state.mts');
 
 type T = { id: string; nn: string; epic?: string; type?: string; status?: string; req?: string; blocked?: string; ticked?: boolean; result?: string };
 
@@ -140,4 +143,51 @@ test('brief: the ticket, its blockers, open criteria, requirement lines and only
   assert.doesNotMatch(out, /N-2|I-1 /);
   assert.match(out, /Result so far:\nASK: order -> by id/);
   assert.equal(brief(work, 'T-99'), undefined);
+});
+
+const reviewed = (tier: string, result: string): string => `# T-1: x\n\n## Test plan\nTier: ${tier}\n\n## Result\n${result}\n`;
+const FULL = 'Review: subagents | Standards, Spec, Impact, Adversary (Failure, Data) | 3 act on, 2 fixed, 1 kept';
+
+test('review gate: tier full passes only on a subagent review with every axis, or a waiver by the user', () => {
+  assert.equal(reviewProblem(reviewed('full', FULL), false), undefined);
+  assert.equal(reviewProblem(reviewed('full', `- **${FULL.replace('Review:', 'Review:**')}`), false), undefined);
+  assert.equal(reviewProblem(reviewed('full', 'Review: waived by user: "ship it"'), false), undefined);
+  assert.match(reviewProblem(reviewed('full', 'Applied: dev:review-code (run inline, no subagents)'), false)!, /no Review: line/);
+  assert.match(reviewProblem(reviewed('full', 'Review: inline, no subagents'), false)!, /needs a review by subagents/);
+  assert.match(reviewProblem(reviewed('full', 'Review: self | seen: a; undone: b; contained: c'), false)!, /needs a review by subagents/);
+  assert.match(reviewProblem(reviewed('full', 'Review: subagents | Standards, Spec | 0 act on'), false)!, /Impact, Adversary/);
+  assert.match(reviewProblem(reviewed('full', 'Review: waived by user:'), false)!, /needs a review/);
+});
+
+test('review gate: NOT RUN blocks in both modes until a later line replaces it', () => {
+  const stop = 'Review: NOT RUN: Agent tool denied';
+  assert.match(reviewProblem(reviewed('full', stop), false)!, /did not run/);
+  assert.match(reviewProblem(reviewed('full', `skip: review: typed\n${stop}`), true)!, /did not run/);
+  assert.equal(reviewProblem(reviewed('full', `${stop}\n${FULL}`), false), undefined);
+});
+
+test('review gate: light needs its evidence, check needs nothing, typed counts only under micromanagement', () => {
+  assert.equal(reviewProblem(reviewed('light', 'Review: self | seen: the label; undone: no stored data; contained: src/a.ts:4'), false), undefined);
+  assert.match(reviewProblem(reviewed('light', 'Review: self | seen: the label; undone: ; contained: src/a.ts:4'), false)!, /evidence for undone/);
+  assert.equal(reviewProblem(reviewed('check', 'skip: review: tier check'), false), undefined);
+  assert.equal(reviewProblem(reviewed('full', 'skip: review: typed'), true), undefined);
+  assert.match(reviewProblem(reviewed('full', 'skip: review: typed'), false)!, /no Review: line/);
+  assert.match(reviewProblem('# T-1: x\n\n## Result\n', false)!, /no Tier line/);
+});
+
+test('review gate: the overview and the exit code show a stopped or missing review', () => {
+  const work = repo([{ id: 'T-1', nn: '01', status: 'in-progress' }, { id: 'T-2', nn: '02' }, { id: 'T-3', nn: '03', status: 'done' }]);
+  const put = (nn: string, id: string, status: string, result: string): void =>
+    writeFileSync(join(work, 'tickets/sync', `${nn}-${id}-slug.md`), ticket({ id, nn, status, result }).replace('- [ ] not a criterion', 'Tier: full'));
+  const gate = (id: string) => spawnSync(process.execPath, [STATE, work, '--can-deliver', id], { encoding: 'utf8' });
+  put('01', 'T-1', 'in-progress', 'Review: NOT RUN: Agent tool denied');
+  put('03', 'T-3', 'done', 'VERIFIED');
+  const out = overview(work);
+  assert.match(out, /Next: stopped: T-1 has no review/);
+  assert.match(out, /Looks wrong:\n- tier full, done with no recorded subagent review .*: T-3/);
+  assert.equal(gate('T-1').status, 1);
+  assert.equal(gate('T-99').status, 1);
+  put('01', 'T-1', 'in-progress', FULL);
+  assert.equal(gate('T-1').status, 0);
+  assert.match(gate('T-1').stdout, /T-1: yes/);
 });

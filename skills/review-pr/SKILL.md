@@ -21,6 +21,10 @@ Use this template for writing the PR body:
 - **Before:** <screenshot/output/failing test run>
   **After:** <screenshot/output/passing test run>
 
+## Review
+
+<the ticket's `Review:` line; one per ticket when the PR carries several>
+
 ## Merge Danger
 
 **Door:** <one-way or two-way>
@@ -53,6 +57,10 @@ Screenshots are S-tier - when the environment is set up for it and the change is
 Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
 
 Evidence is run on the current code, not described. A ticket's `## Result` already holds the proof command, its output and the verdict ([PROOF.md](../test-plan/PROOF.md)); copy them rather than restating them. A performance number comes with its run count, range and limiter, as `dev:test-benchmark` reports it.
+
+### Review
+
+Copy the `Review:` line from each ticket's `## Result` as it stands, a waiver included. For tier `check`, write `none: tier check`; under `micromanagement` with no review yet, `not run yet`. With no ticket, say who or what reviewed the diff, or `none`. A ticket that says `NOT RUN` gets no pull request: stop and tell the user.
 
 ### Merge Danger
 

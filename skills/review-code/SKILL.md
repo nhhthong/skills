@@ -13,7 +13,14 @@ Review of the changes since a fixed point the user supplies, uncommitted work in
 - **Impact** (risky changes only): what does the change break outside the diff, and is the fact it is safe because of proven?
 - **Adversary** (risky changes only): what input or timing breaks the change? Only findings a command proves are kept.
 
-Each axis runs as a **parallel sub-agent** (Adversary as 2 or 3 of them) so they don't pollute each other's context, then this skill judges and aggregates their findings. With no way to spawn sub-agents, run the axes yourself, one after another, each from its brief in step 5 and under its own heading, with one Adversary lens; say so in the summary.
+Each axis runs as a **parallel sub-agent** (Adversary as 2 or 3 of them) so they don't pollute each other's context, then this skill judges and aggregates their findings.
+
+**No sub-agents, no review.** The context that wrote the code carries the assumptions that hid its mistakes, so an axis you run yourself does not count. When any sub-agent cannot be started, for whatever reason (no Agent tool, a refused call, an instruction against spawning), stop at once: do not retry, do not review inline, do not go on to other work. Then:
+
+1. With a ticket, write `Review: NOT RUN: <the error or instruction, quoted>` in its `## Result` and leave it at `Status: in-progress`, `Step: review`.
+2. Tell the user the review did not run, quote the reason, and wait. They choose: remove the cause and run `/dev:review-code <ID>` again, or waive the review.
+
+This stop holds in both modes. Under `empowerment` it is never answered with an `ASK:` line. Only the user's own message waives a review; record it as `Review: waived by user: <their words>`.
 
 Read this repo's configuration: `docs/agents/issue-tracker.md` and `docs/agents/workflow.md` (reached from `CLAUDE.md`), or `.work/config.md` when storage is private. If neither exists, tell the user to run `/dev:setup-repo`.
 
@@ -90,13 +97,17 @@ If the spec is missing, skip the Spec sub-agent and note this in the final repor
 
 Sort each axis's findings as [JUDGMENT.md](JUDGMENT.md) says: Act on, Consider, Noted, Dismissed. Check a finding against the code before you dismiss it; a dismissal carries its reason.
 
-An axis that returns nothing, a placeholder, or a reply that does not match its expected format is not a clean report: spawn it again, once, with the same brief. Still broken the second time, write that axis's heading with one line, `no report: <what came back>`, instead of an empty section or invented findings.
+An axis that returns nothing, a placeholder, or a reply that does not match its expected format is not a clean report: spawn it again, once, with the same brief. Still broken the second time, write that axis's heading with one line, `no report: <what came back>`, then stop as **No sub-agents, no review** says: a review with a missing axis did not run.
 
 Judge the Adversary findings as [ADVERSARY.md](ADVERSARY.md) says first: rerun each command, and drop what does not reproduce.
 
 Present each axis under its own heading (`## Standards`, `## Spec`, `## Impact`, `## Adversary`), with its findings in those four groups. Under `## Impact`, keep the `Safe because` and `Door` lines of the reply as they are, and sort only its Risks; `review-pr` copies those two lines. Do **not** merge or rerank findings across axes, because the axes are deliberately separate (see _Why separate axes_).
 
 End with a one-line summary: Act-on findings per axis, the worst issue _within each axis_ (if any), and whether Impact and Adversary ran or were skipped. Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
+
+With a ticket, write this line in its `## Result`, in place of any earlier `Review:` line. Name only axes whose sub-agent reported (or the reused `review-impact` reply), and update the counts once the findings are handled:
+
+`Review: subagents | Standards, Spec, Impact, Adversary (<lenses>) | <n> act on, <n> fixed, <n> kept`
 
 ## Why separate axes
 

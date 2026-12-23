@@ -44,7 +44,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 
 6. Repeat steps 4 and 5 until every ticket is done.
 
-7. Once all tickets are merged, review the integration branch against the commit it was created from. Under `micromanagement` (`Review: typed`), tell the user to run `/dev:review-code <that commit>`. Under `empowerment` (`Review: inline`), call the Skill tool with "dev:review-code" and that commit. With the findings in hand, fix them in a single **implementer subagent** and hand off that change the same way.
+7. Once all tickets are merged, review the integration branch against the commit it was created from. Under `micromanagement`, tell the user to run `/dev:review-code <that commit>`. Under `empowerment`, call the Skill tool with "dev:review-code" and that commit, then copy its `Review:` line into the `## Result` of every ticket it covered. When it could not start its subagents, write `Review: NOT RUN: <reason>` there instead, stop, and wait for the user: no push, no pull request. With the findings in hand, fix them in a single **implementer subagent** and hand off that change the same way.
 
 8. Print the closing commands: `git push -u origin <integration branch>`, and for `pr` delivery the command that opens the pull request (one per ticket branch when the PR size cap applies), with the body from the Skill tool called with `dev:review-pr`. Under `run`, push after the first merge; the pull request commands are still printed.
 

@@ -2,6 +2,16 @@
 
 Built on [Matt Pocock's skills](https://github.com/mattpocock/skills); v2 ideas from [Lauren Tan's pstack](https://github.com/cursor/plugins/tree/main/pstack). [Semantic Versioning](https://semver.org/).
 
+## [2.4.0] - 2026-12-23
+
+A review that did not happen can no longer pass as one. From a field report: tier `full` tickets were closed after the agent read its own diff, or with no review at all.
+
+- `review-code`: no inline fallback. When a subagent cannot be started it stops at once, writes `Review: NOT RUN: <reason>` and waits for the user, in both modes. Only the user waives a review.
+- `implement-ticket`: `## Result` carries a `Review:` line, checked before any commit or pull request; tier `light` must show the evidence for its tier. An `epic` or `all` loop stops when a review did not run.
+- `state.mts`: `--can-deliver <ID>` is that check. The overview lists `full` tickets closed without a recorded review, including ones closed before this version, and says when work waits on a review decision.
+- `ADVERSARY.md`: the Failure lens is required when the diff touches a fallback, `catch`, timeout, early exit, error message or multi-step save; it checks filters and messages on those branches.
+- `review-pr`: a `Review` section. `implement-spec`: drops the misleading `Review: inline` label.
+
 ## [2.3.0] - 2026-11-14
 
 Cheaper and unblocked. Found by running the skills on three small projects (a transfer service, a webhook receiver, a CRUD API) with fresh sessions on two models, scored by black-box tests. No breaking change: a repo set up with 2.2.0 keeps working, and its longer `workflow.md` stays valid.

@@ -23,7 +23,7 @@ Every ticket worked has a **local ticket file** under `.work/tickets/`, holding 
 
 **Keep the `Step:` line current**: before each step, replace its value with the step you are about to do (`identify`, `orient`, `fill gaps`, `plan proof`, `build`, `review`, `deliver`, `close`).
 
-Under `Mode: empowerment`, where a step says to ask or wait, take the recommended answer and write `ASK: <question> -> <answer>` in `## Result`; the `Always pause` list still stops you.
+Under `Mode: empowerment`, where a step says to ask or wait, take the recommended answer and write `ASK: <question> -> <answer>` in `## Result`; the `Always pause` list still stops you, and so does a review that did not run (step 5).
 
 ## Rigor follows the tier
 
@@ -86,17 +86,26 @@ Done when every criterion is ticked and the proof is green on the current code, 
 
 - **Tier `check`**: none. Write `skip: review: tier check`.
 - **`micromanagement`**: write `skip: review: typed` and name `/dev:review-code <ID>` next to the commit commands.
-- **`empowerment`, tier `light`**: read your own diff once (`git diff <Base>`) against the ticket's criteria and the repo's written standards. Fix what breaks a criterion; list the rest under `## Result`. No subagents.
-- **`empowerment`, tier `full`**: call the Skill tool with "dev:review-code" and the ticket id. Each Act on finding is fixed, or written under `## Result` with the reason it stays.
+- **`empowerment`, tier `light`**: read your own diff once (`git diff <Base>`) against the ticket's criteria and the repo's written standards. Fix what breaks a criterion; list the rest under `## Result`. No subagents. Then write the evidence for the three yes answers that made it `light`: `Review: self | seen: <where a mistake shows>; undone: <why a revert is enough>; contained: <file:line of the callers, or the search that found none>`. An answer you cannot back makes the ticket `full`: correct its `Tier:` and tests, and review it as `full`.
+- **`empowerment`, tier `full`**: call the Skill tool with "dev:review-code" and the ticket id. Each Act on finding is fixed, or written under `## Result` with the reason it stays. The skill leaves a `Review: subagents | ...` line; reading your own diff never stands in for it.
+- **The review did not run** (`Review: NOT RUN: ...`): stop here and wait for the user, also in an `epic` or `all` loop. No commit, no pull request, no next ticket.
 
 ### 6. Deliver and close
 
 One commit carries the code and the closed ticket file. Before committing, fill the ticket file:
 
-- `## Result`: the goal in one line, what changed; the proof command, the output lines that decide it, and the verdict (`VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`); pre-existing failures; decisions made (`ASK:` lines, `D-n` ids); follow-ups; the `Applied:` line and `skip:` lines. Do not write the commit hash: `git log --grep '<ID>'` finds it.
+- `## Result`: the goal in one line, what changed; the proof command, the output lines that decide it, and the verdict (`VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`); pre-existing failures; decisions made (`ASK:` lines, `D-n` ids); follow-ups; the `Review:` line; the `Applied:` line and `skip:` lines. Do not write the commit hash: `git log --grep '<ID>'` finds it.
 - `Status`: under `empowerment` with delivery `commit`, `done`. In every other case `in-review`, turned to `done` when the user confirms the commit or merge, or when a later session finds the commit on the branch.
 - An `F-n` line confirmed by this ticket is appended again as `(confirmed)`.
 - In `.work/spec-index.md`, when it has them: the epic's line in `## Epics` gains this ticket's id and a gist of at most ten words; an `Infrastructure` row this ticket built says so.
+
+**Gate.** Before any commit, push, pull request or printed delivery command, run
+
+```
+node <skills folder>/session-progress/state.mts --can-deliver <ID>
+```
+
+It must print `yes`. Anything else sends you back to step 5; never edit the `Review:` line just to pass. Without Node, check that `## Result` holds the line step 5 asks for.
 
 Then deliver, as `workflow.md` says. Under `micromanagement`, **do not run `git commit` or `git push`**: print the message and the commands (a direct request in this session to run them is honoured). Under `empowerment`, run them, never with force.
 
