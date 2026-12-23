@@ -24,6 +24,8 @@ The question that picks the amount: *would a mistake show itself the moment some
    | Three yes, and one behaviour is worth keeping | `light` | One test for that behaviour |
    | Any no | `full` | Tests per risk (step 3) |
 
+   A ticket whose code branches, calculates or checks input holds a behaviour worth keeping: `light` at least, never `check`, however small or throwaway the project.
+
    A ticket can need no test at all (a rename, documentation, dependency-free config). Write the two header lines below with tier `check`, put `No test: <reason>` under `## Test plan`, and stop. The three answers must still be yes: with any no, it is not this case. Its verdict is the closest command that runs, such as the build.
 
    **Record the answer in the ticket's header**, not in the plan, each on one line and exactly in this form, because the review gate reads them:

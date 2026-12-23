@@ -12,6 +12,7 @@ A review that did not happen can no longer pass as one. From a field report wher
 - `state.mts --can-deliver <ID>`: checks those lines before any commit or pull request. It checks the form, not the truth.
 - Tickets: a fourth header line `Reviewed`, the id from `state.mts --snapshot`. For a `self` or subagent review, the gate refuses when the code changed after it (`--can-close` skips that for a ticket already committed); `review-code` has one reviewer read the fixes.
 - `implement-ticket`: the tier `light` self review reads new files too.
+- `test-plan`: code that branches, calculates or checks input is tier `light` at least, so it gets read.
 - `review-code`: no inline fallback. When subagents cannot start, it stops and waits. Only the user waives a review.
 - `review-code`: a `full` ticket that reaches nothing outside itself gets 3 reviewers, any other `full` ticket gets 5.
 - `review-code`: error branches, timeouts and partial saves are always attacked first.
