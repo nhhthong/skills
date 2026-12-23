@@ -24,7 +24,7 @@ The question that picks the amount: *would a mistake show itself the moment some
    | Three yes, and one behaviour is worth keeping | `light` | One test for that behaviour |
    | Any no | `full` | Tests per risk (step 3) |
 
-   A ticket can need no test at all (a rename, documentation, dependency-free config). Say so in one line with the reason, and stop.
+   A ticket can need no test at all (a rename, documentation, dependency-free config). Write `Tier: check` and `Proof: none: <reason>`, and stop. The three answers must still be yes: with any no, it is not this case.
 
    A ticket that only scaffolds a new project (toolchain, start and test commands) is `light`: one smoke test, as [LEVELS.md](LEVELS.md) describes under `smoke`. The proof command must exist when the ticket is worked, or be created by it; a `Proof:` that names a later ticket's command is a planning error, reported as `implement-ticket` step 4 says.
 
@@ -36,7 +36,7 @@ The question that picks the amount: *would a mistake show itself the moment some
 
 5. **Take expected values from outside the code.** A number from the spec, a worked example, a literal. A test that recomputes the expected value with the code's own logic passes by construction. When the spec gives no source for a value, the value is an open point: call the Skill tool with "dev:explore-decide" or ask the user, and write no test for it yet. A performance, load or stress test needs a number from the spec; with none, write no test and say what is missing. With one, the measurement follows `dev:test-benchmark`.
 
-6. **Respect what the repo has.** Use the framework, naming and layout the repo already uses. A ticket small enough to be proven by another ticket's test may declare `covered by <ID>` instead of adding its own. No new test beats a bad one: when the only test you could write would mostly check mocks, depend on timing, or need heavy setup for a small change, use the closest command that runs the real code instead (a script, a curl, a CLI call) and say why in the plan.
+6. **Respect what the repo has.** Use the framework, naming and layout the repo already uses. A ticket small enough to be proven by another ticket's test may declare `covered by <ID>` as its proof instead of adding its own; it keeps its own `Tier:` line. No new test beats a bad one: when the only test you could write would mostly check mocks, depend on timing, or need heavy setup for a small change, use the closest command that runs the real code instead (a script, a curl, a CLI call) and say why in the plan.
 
 7. **Mutation testing.** Propose it only for a severe module that is already stable, and ask first. Never add it silently.
 

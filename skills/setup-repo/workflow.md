@@ -3,7 +3,7 @@
 The settings skills read before they commit, open a PR or record a note. What each setting means is in the skills; this file holds only this repo's values. Where the repo already states a rule (CONTRIBUTING, a PR template), that rule wins: name its source here.
 
 - **Mode**: `<micromanagement | empowerment>`. Only a person changes this line.
-- **Subagents**: `<allowed | ask first>`. Only a person changes this line.
+- **Subagents**: `<allowed | ask first>`. `allowed` comes with `empowerment`; under `micromanagement` only a person writes it.
 - **Storage**: `<in-repo | private>`
 - **Delivery**: `<commit | pr>`
 - **Commit title**: `<template, for example [{type}] {ticket_id} {what changed}>`
@@ -32,7 +32,7 @@ Delivery `pr` only (delete these lines for `commit`):
 
 Both modes stop at `Always pause`, and when a review cannot start its subagents: only a person waives a review. A direct request in a session ("commit it") is honoured in both. No `Mode` line means `micromanagement`. Under `empowerment` a choice that is hard to reverse (a data store, a public API shape, a service boundary, an auth model, how money is handled) is still made, with its rejected options recorded so a person can reverse it.
 
-`Subagents: allowed` is the user's standing request to start subagents wherever a skill calls for them, given at setup; no further request is needed. `ask first`, or no line: ask once per skill run, in both modes, and wait.
+`Subagents: allowed` is the user's standing request to start subagents wherever a skill calls for them; no further request is needed. `ask first`: ask once per skill run and wait for the user's own answer, in both modes. No line: `allowed` under `empowerment`, else `ask first`.
 
 `Models` is the Agent tool's `model` value per kind of subagent; a list means spread the subagents across those models; a missing entry means `inherit`.
 

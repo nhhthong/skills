@@ -67,9 +67,9 @@ For local markdown, also ask for the ticket id prefix. Recommend the prefix the 
 
 **Section E: Mode.**
 
-> Explainer: `micromanagement` keeps you in the loop: skills ask at every real choice and wait, and every git commit, push, issue and pull request write is printed as a command for you to run. `empowerment` lets the agent handle everything itself: it takes the recommended answers (logging each as `ASK: ...`), commits, pushes (never forced), opens pull requests, creates and closes issues, and runs the review. The `Always pause` list (deleting data, a migration on a shared database, a force-push, a deploy, a message to a customer) stops it in both modes.
+> Explainer: `micromanagement` keeps you in the loop: skills ask at every real choice and wait, and every git commit, push, issue and pull request write is printed as a command for you to run. `empowerment` lets the agent handle everything itself: it takes the recommended answers (logging each as `ASK: ...`), commits, pushes (never forced), opens pull requests, creates and closes issues, starts subagents, and runs the review. The `Always pause` list (deleting data, a migration on a shared database, a force-push, a deploy, a message to a customer) stops it in both modes.
 
-Recommend `micromanagement`; write the `Mode` line in `workflow.md` with the answer. Ask once, and say plainly that `empowerment` lets the agent commit, push, open pull requests and issues, and run without you, and that only you change `Mode` later. `setup-repo` is the one entry point that stays typed, so the agent cannot grant itself the mode.
+Recommend `micromanagement`; write the `Mode` line in `workflow.md` with the answer. Ask once, and say plainly that `empowerment` lets the agent commit, push, open pull requests and issues, start subagents, and run without you, and that only you change `Mode` later. `setup-repo` is the one entry point that stays typed, so the agent cannot grant itself the mode.
 
 **Section F: Naming.** Suggest a template for each and show it filled in with a real or likely ticket of this repo, so the user can accept or edit it. A rule the repo states wins and is not asked about; a style the history clearly follows is suggested first. With neither, suggest:
 
@@ -86,11 +86,11 @@ Recommend `micromanagement`; write the `Mode` line in `workflow.md` with the ans
 
 Whatever the user picks, the title or body keeps `{ticket_id}`: later sessions find a ticket's commit with `git log --grep`.
 
-**Section G: Subagents.**
+**Section G: Subagents.** Under `empowerment`, do not ask: write `allowed`, since choosing that mode covers it, and show the line in the draft of step 3. Ask only under `micromanagement`.
 
 > Explainer: some skills start subagents, and `review-code` cannot run without them: the context that wrote the code should not review it. Claude Code tells the agent not to start any unless you ask. `allowed` is you asking once, for every skill in this repo that calls for them. `ask first` makes the agent ask each time. Subagents cost extra tokens.
 
-Recommend `allowed`. Write the user's own answer on the `Subagents` line in `workflow.md`; never write `allowed` without it.
+Recommend `allowed`, and write the user's answer on the `Subagents` line in `workflow.md`.
 
 ### 3. Confirm and edit
 

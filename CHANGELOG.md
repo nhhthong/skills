@@ -7,10 +7,12 @@ Built on [Matt Pocock's skills](https://github.com/mattpocock/skills); v2 ideas 
 A review that did not happen can no longer pass as one. From a field report: tier `full` tickets were closed after the agent read its own diff, or with no review at all.
 
 - `review-code`: no inline fallback. When a subagent cannot be started it stops at once, writes `Review: NOT RUN: <reason>` and waits for the user, in both modes. Only the user waives a review.
-- `implement-ticket`: `## Result` carries a `Review:` line, checked before any commit or pull request; tier `light` must show the evidence for its tier. An `epic` or `all` loop stops when a review did not run.
-- `state.mts`: `--can-deliver <ID>` is that check. The overview lists `full` tickets closed without a recorded review, including ones closed before this version, and says when work waits on a review decision.
+- `implement-ticket`: `## Result` carries a `Review:` line, checked before any commit or pull request; tiers `check` and `light` must show the evidence for their tier. An `epic` or `all` loop stops when a review did not run.
+- `state.mts`: `--can-deliver <ID>` is that check. The overview lists `full` tickets in review or done without a recorded review, including ones closed before this version, and stops at a review that did not run, whatever the ticket's status.
+- `implement-spec`: pushes only after the review, once every ticket passes the check.
+- `test-plan`: a ticket with no test still gets a `Tier: check` line.
 - `ADVERSARY.md`: the Failure lens is required when the diff touches a fallback, `catch`, timeout, early exit, error message or multi-step save; it checks filters and messages on those branches.
-- `setup-repo`: asks once whether skills may start subagents (`Subagents: allowed`), so the agent has the user's own request for them; suggests templates for branch names, commit titles and commit bodies. A repo set up earlier: add the `Subagents` line to `workflow.md` or run `/dev:setup-repo` again; without it the agent asks before each review.
+- `setup-repo`: records whether skills may start subagents (`Subagents: allowed`), which `empowerment` includes and `micromanagement` asks about; suggests templates for branch names, commit titles and commit bodies. In a repo set up earlier, the agent adds the line itself under `empowerment`; under `micromanagement` it asks before each review until you add it.
 - `review-pr`: a `Review` section. `implement-spec`: drops the misleading `Review: inline` label.
 
 ## [2.3.0] - 2026-11-14

@@ -17,7 +17,7 @@ Each axis runs as a **parallel sub-agent** (Adversary as 2 or 3 of them) so they
 
 **No sub-agents, no review.** The context that wrote the code carries the assumptions that hid its mistakes, so an axis you run yourself does not count. When any sub-agent cannot be started, for whatever reason (no Agent tool, a refused call, an instruction against spawning), stop at once: do not retry, do not review inline, do not go on to other work. Then:
 
-1. With a ticket, write `Review: NOT RUN: <the error or instruction, quoted>` in its `## Result` and leave it at `Status: in-progress`, `Step: review`.
+1. Write `Review: NOT RUN: <the error or instruction, quoted on this one line>` in the `## Result` of each ticket the review covers. A ticket not yet delivered stays at `Status: in-progress`, `Step: review`.
 2. Tell the user the review did not run, quote the reason, and wait. They choose: remove the cause and run `/dev:review-code <ID>` again, or waive the review.
 
 This stop holds in both modes. Under `empowerment` it is never answered with an `ASK:` line. Only the user's own message waives a review; record it as `Review: waived by user: <their words>`.
@@ -63,14 +63,18 @@ Read [SMELLS.md](SMELLS.md) now: step 5 pastes it into the Standards prompt.
 
 This is the one rule for when Impact and Adversary run; other skills point here. Run the **Impact** and **Adversary** axes when the user asked for them, or when the ticket is not tier `check` and any of these holds:
 
-- the ticket's test plan is tier `full`, or the ticket is severe (money, auth, deletes, two writers on one record);
+- the test plan of the ticket, or of any ticket the diff covers, is tier `full`, or the ticket is severe (money, auth, deletes, two writers on one record);
 - the diff changes data that something already reads: the request or response of an existing route, a schema or stored format with rows in it, a message a consumer parses, a public type with callers. A new route, table or type that nothing uses yet does not count.
 
 Skip Impact when the ticket's `Applied:` line already lists `dev:review-impact` for this diff, and reuse that reply. When neither condition holds, skip both and say so in the summary.
 
 ### 5. Spawn the sub-agents in parallel
 
-`Subagents: allowed` in `workflow.md` is the user's request for these sub-agents. With `ask first` or no such line, unless the user asked for them in this session, ask now and wait; a no is a sub-agent that cannot be started.
+The `Subagents` line in `workflow.md` says whether the user has asked for these sub-agents:
+
+- `allowed`: they have. Go on.
+- No such line, `Mode: empowerment`: choosing that mode covers it. Add the line with `allowed`, and go on.
+- `ask first`, or no such line under `micromanagement`: ask now and wait for the user's own answer, unless they already asked for sub-agents in this session. A no is a sub-agent that cannot be started.
 
 Issue the sub-agent calls together, in the foreground, and collect the reports they return. Spawn the Standards, Spec and Impact sub-agents on the `review` entry of the `Models:` line in `workflow.md`. The Standards and Spec prompts include the finding format from [JUDGMENT.md](JUDGMENT.md), pasted in full; the Impact sub-agent keeps the Reply format of `review-impact`.
 
@@ -107,7 +111,7 @@ Present each axis under its own heading (`## Standards`, `## Spec`, `## Impact`,
 
 End with a one-line summary: Act-on findings per axis, the worst issue _within each axis_ (if any), and whether Impact and Adversary ran or were skipped. Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
-With a ticket, write this line in its `## Result`, in place of any earlier `Review:` line. Name only axes whose sub-agent reported (or the reused `review-impact` reply), and update the counts once the findings are handled:
+The review covers the ticket you were given, or, for a commit or branch, every ticket whose work is in the diff (the ids in the commit list). Write this line in the `## Result` of each, on one line, in place of any earlier `Review:` line; with no ticket, end the report with it. Name only axes whose sub-agent reported (or the reused `review-impact` reply), and leave out one that did not. Update the counts once the findings are handled: fixed and kept add up to act on.
 
 `Review: subagents | Standards, Spec, Impact, Adversary (<lenses>) | <n> act on, <n> fixed, <n> kept`
 
