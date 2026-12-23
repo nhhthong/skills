@@ -6,7 +6,7 @@
 
 [![Antigravity plugin](https://img.shields.io/badge/Antigravity-plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google/docs/build-plugins/)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=anthropic&logoColor=white)](https://code.claude.com/docs/en/plugins)
-[![Version](https://img.shields.io/badge/version-2.3.0-2F5BFF)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.4.0-2F5BFF)](CHANGELOG.md)
 [![Skills](https://img.shields.io/badge/skills-37-6A3DF0)](#技能列表)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A522.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 
@@ -26,6 +26,7 @@
 
 - **以证据说话，而非口头宣称。** 只有在先前见过失败后，对真实代码运行命令并输出 `VERIFIED` 时，一个工单才算完成。
 - **按风险调整流程。** 单行修改只需运行现有构建；涉及存储数据、外部调用方或资金时，则按风险编写测试并进行更深入的审查。
+- **独立审查。** 高风险工单由 3 至 5 个未参与编写代码的子代理审查。若子代理无法启动，工作会停止并等待你决定。
 - **低成本接续工作。** 笔记、工单和规格索引（spec index）均保存在 `.work/` 目录下；运行一条命令即可掌握当前进度。
 - **由你决定自主程度。** `micromanagement` 模式会先询问你并打印 git 命令供你执行；`empowerment` 模式则由代理自主决策、以 `ASK:` 记录每个选择并自动提交。两种模式在删除数据、执行共享迁移、部署或向客户发送消息前都会停下来确认。
 
@@ -69,6 +70,13 @@ claude plugin marketplace add nhhthong/skills
 claude plugin install dev@nhhthong-skills
 ```
 
+更新插件（完成后重启 Claude Code）：
+
+```bash
+claude plugin marketplace update nhhthong-skills
+claude plugin update dev@nhhthong-skills
+```
+
 ### 在你的项目中使用
 
 在 Antigravity / Antigravity CLI 中，使用 `/<skill-name>` 调用技能（例如 `/setup-repo`）。在 Claude Code 中，请加上前缀 `/dev:`（例如 `/dev:setup-repo`）：
@@ -86,6 +94,7 @@ claude plugin install dev@nhhthong-skills
 ```bash
 node skills/session-progress/state.mts               # 显示配置、git 状态、epic、工单、未决事项与下一步命令
 node skills/session-progress/state.mts --ticket T-4  # 查看单个工单、对应需求条目及相关约束笔记
+node skills/session-progress/state.mts --can-deliver T-4  # 该工单能否交付？缺少审查时以 1 退出
 ```
 
 ## 技能列表
@@ -140,7 +149,7 @@ node skills/session-progress/state.mts --ticket T-4  # 查看单个工单、对�
 
 **Review（审查检视）**：检查产出质量
 
-- [`review-code`](skills/review-code/SKILL.md) (代理触发): 依据 Standards 与 Spec 审查；当已有代码会读取被修改的数据时，额外执行 Impact 与 Adversary 审查。
+- [`review-code`](skills/review-code/SKILL.md) (代理触发): 依据 Standards 与 Spec 审查；高风险工单额外执行 Adversary；改动影响到外部时，再执行 Impact。
 - [`review-impact`](skills/review-impact/SKILL.md) (代理触发): 通过实际运行代码，验证变更是否影响 diff 之外的功能。
 - [`review-learn`](skills/review-learn/SKILL.md) (代理触发): 为已完成的工单或 epic 整理学习笔记。
 - [`review-pr`](skills/review-pr/SKILL.md) (代理触发): 生成 PR 说明：可视化摘要、验证证据与合并风险。

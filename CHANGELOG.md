@@ -2,6 +2,21 @@
 
 Built on [Matt Pocock's skills](https://github.com/mattpocock/skills); v2 ideas from [Lauren Tan's pstack](https://github.com/cursor/plugins/tree/main/pstack). [Semantic Versioning](https://semver.org/).
 
+## [2.4.0] - 2026-12-23
+
+A review that did not happen can no longer pass as one. From a field report where `full` tickets closed without a real review.
+
+**Upgrading:** a ticket in progress needs the new header lines before delivery. `full` tickets closed earlier show under `Looks wrong`. Under `micromanagement`, add a `Subagents: allowed` line to `workflow.md`, or the agent asks before each review.
+
+- Tickets: header lines `Tier`, `Contained` and `Review`, in a fixed form.
+- `state.mts --can-deliver <ID>`: checks those lines before any commit or pull request. It checks the form, not the truth.
+- `review-code`: no inline fallback. When subagents cannot start, it stops and waits. Only the user waives a review.
+- `review-code`: a `full` ticket that reaches nothing outside itself gets 3 reviewers, any other `full` ticket gets 5.
+- `review-code`: error branches, timeouts and partial saves are always attacked first.
+- `implement-spec`: pushes only after the review.
+- `setup-repo`: records consent for subagents (`empowerment` includes it) and suggests branch and commit templates.
+- `review-pr`: new `Review` section.
+
 ## [2.3.0] - 2026-11-14
 
 Cheaper and unblocked. Found by running the skills on three small projects (a transfer service, a webhook receiver, a CRUD API) with fresh sessions on two models, scored by black-box tests. No breaking change: a repo set up with 2.2.0 keeps working, and its longer `workflow.md` stays valid.

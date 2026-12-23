@@ -25,7 +25,7 @@ Common routes:
 - A ticket too big for one PR, or no longer needed: `plan-ticket-change`.
 - Unsure what was asked of you: `clarify-explain`. Question for someone else: `clarify-ask`.
 - Code you must change but do not understand: `explore-how` starts on its own for "how does X work", `explore-why` for "why is this here".
-- A risky diff, or "what could this break": `review-impact` starts on its own; `review-code` runs it for risky changes.
+- A risky diff, or "what could this break": `review-impact` starts on its own; `review-code` runs it when a change reaches outside itself.
 - A UI or CLI app with no scripted way to prove a change: `setup-verify` once.
 - A speedup or slowdown to report: `test-benchmark` starts on its own.
 

@@ -18,7 +18,7 @@ Each implementer ends with exactly this block:
 Head: <worktree path> <git rev-parse HEAD>, <n> uncommitted files
 Proof: <command> -> <the output lines that decide it>
 Files: <changed files>
-Commit message: <message in the repo's convention>
+Commit message: <title and body by the commit templates in workflow.md>
 Issues: <each problem it can prove, or "none">
 Notes: <lines to append to .work/notes.md, in the format of workflow.md, or "none">
 ```

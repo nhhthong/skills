@@ -13,7 +13,14 @@ Review of the changes since a fixed point the user supplies, uncommitted work in
 - **Impact** (risky changes only): what does the change break outside the diff, and is the fact it is safe because of proven?
 - **Adversary** (risky changes only): what input or timing breaks the change? Only findings a command proves are kept.
 
-Each axis runs as a **parallel sub-agent** (Adversary as 2 or 3 of them) so they don't pollute each other's context, then this skill judges and aggregates their findings. With no way to spawn sub-agents, run the axes yourself, one after another, each from its brief in step 5 and under its own heading, with one Adversary lens; say so in the summary.
+Each axis runs as a **parallel sub-agent** (Adversary as 1 or 2 of them) so they don't pollute each other's context, then this skill judges and aggregates their findings.
+
+**No sub-agents, no review.** The context that wrote the code carries the assumptions that hid its mistakes, so an axis you run yourself does not count. When any sub-agent cannot be started, for whatever reason (no Agent tool, a refused call, an instruction against spawning), stop at once: do not retry, do not review inline, do not go on to other work. Then:
+
+1. Set the header line `**Review:** not-run: <the error or instruction, quoted>` in each ticket the review covers. A ticket not yet delivered stays at `Status: in-progress`, `Step: review`.
+2. Tell the user the review did not run, quote the reason, and wait. They choose: remove the cause and run `/dev:review-code <ID>` again, or waive the review.
+
+This stop holds in both modes. Under `empowerment` it is never answered with an `ASK:` line. Only the user's own message waives a review; record it as `**Review:** waived: <their words>`.
 
 Read this repo's configuration: `docs/agents/issue-tracker.md` and `docs/agents/workflow.md` (reached from `CLAUDE.md`), or `.work/config.md` when storage is private. If neither exists, tell the user to run `/dev:setup-repo`.
 
@@ -52,16 +59,27 @@ On top of whatever the repo documents, the Standards axis always carries the **s
 
 Read [SMELLS.md](SMELLS.md) now: step 5 pastes it into the Standards prompt.
 
-### 4. Decide whether Impact and Adversary run
+### 4. Decide which axes run
 
-This is the one rule for when Impact and Adversary run; other skills point here. Run the **Impact** and **Adversary** axes when the user asked for them, or when the ticket is not tier `check` and any of these holds:
+This is the one rule for which axes run; other skills point here. Standards and Spec always run. Read `**Tier:**` and `**Contained:**` from the header of the ticket, or of every ticket the diff covers, and take the widest row that fits:
 
-- the ticket's test plan is tier `full`, or the ticket is severe (money, auth, deletes, two writers on one record);
-- the diff changes data that something already reads: the request or response of an existing route, a schema or stored format with rows in it, a message a consumer parses, a public type with callers. A new route, table or type that nothing uses yet does not count.
+| The diff | Axes | Adversaries |
+|---|---|---|
+| Tier `full` with `Contained: no`, which every severe ticket is (money, auth, deletes, two writers on one record) | Standards, Spec, Impact, Adversary | 2 |
+| Tier `full` with `Contained: yes` | Standards, Spec, Adversary | 1 |
+| Tier `check` or `light` | Standards, Spec | 0 |
 
-Skip Impact when the ticket's `Applied:` line already lists `dev:review-impact` for this diff, and reuse that reply. When neither condition holds, skip both and say so in the summary.
+A ticket without these lines gets them first, as step 2 of `dev:test-plan` says. With no ticket, answer `contained` yourself the same way: `no` takes the first row, `yes` the last. A diff that changes data something already reads is `no`: the request or response of an existing route, a schema or stored format with rows in it, a message a consumer parses, a public type with callers. A new route, table or type that nothing uses yet is `yes`.
+
+An axis the user asks for always runs. Reuse the reply when the ticket's `Applied:` line already lists `dev:review-impact` for this diff. Say in the summary which axes were left out and why.
 
 ### 5. Spawn the sub-agents in parallel
+
+The `Subagents` line in `workflow.md` says whether the user has asked for these sub-agents:
+
+- `allowed`: they have. Go on.
+- No such line, `Mode: empowerment`: choosing that mode covers it. Add the line with `allowed`, and go on.
+- `ask first`, or no such line under `micromanagement`: ask now and wait for the user's own answer, unless they already asked for sub-agents in this session. A no is a sub-agent that cannot be started.
 
 Issue the sub-agent calls together, in the foreground, and collect the reports they return. Spawn the Standards, Spec and Impact sub-agents on the `review` entry of the `Models:` line in `workflow.md`. The Standards and Spec prompts include the finding format from [JUDGMENT.md](JUDGMENT.md), pasted in full; the Impact sub-agent keeps the Reply format of `review-impact`.
 
@@ -74,8 +92,8 @@ Issue the sub-agent calls together, in the foreground, and collect the reports t
 **Spec sub-agent prompt** should include:
 
 - The diff command, the new-file list and the commit list.
-- The path or fetched contents of the spec.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Under 400 words."
+- The path or fetched contents of the spec, and each covered ticket's `**Contained:**` line.
+- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. Then check each `Contained: yes`: open the callers it names and repeat its search; report `Contained: holds` or `Contained: wrong, <the caller, stored data or shared record it missed>`. Under 400 words."
 
 **Impact sub-agent prompt** (when step 4 says so) should include:
 
@@ -90,13 +108,23 @@ If the spec is missing, skip the Spec sub-agent and note this in the final repor
 
 Sort each axis's findings as [JUDGMENT.md](JUDGMENT.md) says: Act on, Consider, Noted, Dismissed. Check a finding against the code before you dismiss it; a dismissal carries its reason.
 
-An axis that returns nothing, a placeholder, or a reply that does not match its expected format is not a clean report: spawn it again, once, with the same brief. Still broken the second time, write that axis's heading with one line, `no report: <what came back>`, instead of an empty section or invented findings.
+An axis that returns nothing, a placeholder, or a reply that does not match its expected format is not a clean report: spawn it again, once, with the same brief. Still broken the second time, write that axis's heading with one line, `no report: <what came back>`, then stop as **No sub-agents, no review** says: a review with a missing axis did not run.
+
+**A wrong `Contained: yes`** changes what must run: set the ticket's line to `no: <what it reaches>`, and its tier to `full`, then spawn Impact and the second Adversary before you go on.
 
 Judge the Adversary findings as [ADVERSARY.md](ADVERSARY.md) says first: rerun each command, and drop what does not reproduce.
 
 Present each axis under its own heading (`## Standards`, `## Spec`, `## Impact`, `## Adversary`), with its findings in those four groups. Under `## Impact`, keep the `Safe because` and `Door` lines of the reply as they are, and sort only its Risks; `review-pr` copies those two lines. Do **not** merge or rerank findings across axes, because the axes are deliberately separate (see _Why separate axes_).
 
 End with a one-line summary: Act-on findings per axis, the worst issue _within each axis_ (if any), and whether Impact and Adversary ran or were skipped. Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
+
+The review covers the ticket you were given, or, for a commit or branch, every ticket whose work is in the diff (the ids in the commit list). Replace the `**Review:**` line in the header of each with the axes that ran, in this order, and nothing else on the line. Leave a `waived:` line as it is, unless the user asked for this review.
+
+```
+**Review:** subagents: Standards, Spec, Impact, Adversary
+```
+
+An axis counts when its sub-agent reported; a reused `review-impact` reply counts as Impact. With no spec, Spec has nothing to report and no ticket to record on. Under `## Result` add `Findings: <n> act on, <n> fixed, <n> kept`, with the lenses used and the reason for each one kept.
 
 ## Why separate axes
 

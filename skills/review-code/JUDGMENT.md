@@ -30,7 +30,7 @@ The lead sorts every finding of an axis into one group, with a one-line reason:
 - **Nitpick gravity.** A reviewer with no real problem to report tends to inflate nits. A report of only nits means the code is fine: say so.
 - **Hypothetical or actual.** "What if this is null" counts only when a real caller can pass null. Trace the call site; reviewers working from a diff often cannot.
 - **Preference.** "I would have done it differently" without a concrete problem is dismissed, with that reason.
-- **Missing context.** Code the diff did not touch, a pattern the rest of the repo uses, a constraint the reviewer could not see: dismiss gracefully.
+- **Missing context.** Code the diff did not touch, a pattern the rest of the repo uses, a constraint the reviewer could not see: dismiss gracefully. A fault older than the diff, in a branch the diff edits or reuses, is not this case: keep it.
 - **Keep the dangerous ones.** A correctness or security finding stays unless you can show the path does not happen, even when only one reviewer raised it.
 
 Adapted from pstack (Lauren Tan, MIT): `interrogate` (`reviewer-prompt.md`, `lead-judgment.md`).

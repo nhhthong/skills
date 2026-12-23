@@ -10,6 +10,8 @@ Scaffold the per-repo configuration that the engineering skills assume:
 
 - **Storage**: whether the skills' files live in the repo (`in-repo`) or stay out of git (`private`)
 - **Delivery**: whether finished work goes onto the current branch (`commit`) or through a branch and pull request (`pr`), and the repo's own rules for it. Whether skills print the git writes for you or run them follows the Mode below
+- **Naming**: the templates for branch names, commit titles and commit bodies
+- **Subagents**: whether skills may start them without asking each time
 - **Issue tracker**: where issues live (GitHub, GitLab, local Markdown under `.work/`, or anything else you describe)
 - **Domain docs**: where `GLOSSARY.md` and ADRs live (`in-repo` only)
 
@@ -24,6 +26,7 @@ This is a prompt-driven skill, not a deterministic script. Explore, present what
 Look at the current repo. Read whatever exists; don't assume:
 
 - `git remote -v`, `.git/config`, and `git shortlog -sn HEAD | head`: is this a GitHub or GitLab repo, and does anyone else commit to it?
+- `git log --format='%s%n%b' -20` and `git branch -a`: which commit and branch style does the repo already use?
 - `AGENTS.md` and `CLAUDE.md` at the repo root: does either exist? Is there already an `## Agent skills` section?
 - `.work/`, `docs/agents/`, `GLOSSARY.md`, `GLOSSARY-MAP.md`, `docs/adr/`: has setup run before?
 - Delivery conventions already written down: `CONTRIBUTING.md`, `.github/pull_request_template.md`, `CODEOWNERS`, CI config, and any requirement document at the root (a roadmap or spec often has a "how we work" section).
@@ -64,9 +67,30 @@ For local markdown, also ask for the ticket id prefix. Recommend the prefix the 
 
 **Section E: Mode.**
 
-> Explainer: `micromanagement` keeps you in the loop: skills ask at every real choice and wait, and every git commit, push, issue and pull request write is printed as a command for you to run. `empowerment` lets the agent handle everything itself: it takes the recommended answers (logging each as `ASK: ...`), commits, pushes (never forced), opens pull requests, creates and closes issues, and runs the review. The `Always pause` list (deleting data, a migration on a shared database, a force-push, a deploy, a message to a customer) stops it in both modes.
+> Explainer: `micromanagement` keeps you in the loop: skills ask at every real choice and wait, and every git commit, push, issue and pull request write is printed as a command for you to run. `empowerment` lets the agent handle everything itself: it takes the recommended answers (logging each as `ASK: ...`), commits, pushes (never forced), opens pull requests, creates and closes issues, starts subagents, and runs the review. The `Always pause` list (deleting data, a migration on a shared database, a force-push, a deploy, a message to a customer) stops it in both modes.
 
-Recommend `micromanagement`; write the `Mode` line in `workflow.md` with the answer. Ask once, and say plainly that `empowerment` lets the agent commit, push, open pull requests and issues, and run without you, and that only you change `Mode` later. `setup-repo` is the one entry point that stays typed, so the agent cannot grant itself the mode.
+Recommend `micromanagement`; write the `Mode` line in `workflow.md` with the answer. Ask once, and say plainly that `empowerment` lets the agent commit, push, open pull requests and issues, start subagents, and run without you, and that only you change `Mode` later. `setup-repo` is the one entry point that stays typed, so the agent cannot grant itself the mode.
+
+**Section F: Naming.** Suggest a template for each and show it filled in with a real or likely ticket of this repo, so the user can accept or edit it. A rule the repo states wins and is not asked about; a style the history clearly follows is suggested first. With neither, suggest:
+
+- **Branch** (delivery `pr` only): `feature/{epic_id}_{ticket_id}_{slug}`, for example `feature/12_T-4_export-csv`. `{epic_id}` is the epic's id on the tracker, else its slug; `{slug}` is 2 to 5 words in kebab-case. Drop `#` from ids, and drop `{epic_id}_` when the ticket has no epic. Offer `fix/` in place of `feature/` for bug tickets.
+- **Commit title**: `[{type}] {ticket_id} {what changed}`, at most 72 characters, imperative, no full stop.
+- **Commit body**: one `- ` line per change, short, 1 to 5 lines, saying what changed and why when the title does not. No paragraphs. Leave the body out when the title says it all.
+
+```text
+[feat] T-4 export orders as CSV
+
+- add GET /orders/export, same filters as the list
+- stream rows, so large exports do not fill memory
+```
+
+Whatever the user picks, the title or body keeps `{ticket_id}`: later sessions find a ticket's commit with `git log --grep`.
+
+**Section G: Subagents.** Under `empowerment`, do not ask: write `allowed`, since choosing that mode covers it, and show the line in the draft of step 3. Ask only under `micromanagement`.
+
+> Explainer: some skills start subagents, and `review-code` cannot run without them: the context that wrote the code should not review it. Claude Code tells the agent not to start any unless you ask. `allowed` is you asking once, for every skill in this repo that calls for them. `ask first` makes the agent ask each time. Subagents cost extra tokens.
+
+Recommend `allowed`, and write the user's answer on the `Subagents` line in `workflow.md`.
 
 ### 3. Confirm and edit
 
@@ -90,7 +114,7 @@ Let them edit before writing.
 - `private`: run `git status --short`. It must show no file created by this skill. If it does, fix the exclude rule.
 - `in-repo`: run `git status --short`. It must show only the files this skill meant to write.
 
-Under `Mode: empowerment` with `in-repo` storage, commit what this skill wrote (`chore: set up agent skills`); otherwise print that commit for the user.
+Under `Mode: empowerment` with `in-repo` storage, commit what this skill wrote (`chore: set up agent skills`, reworded to the chosen title template); otherwise print that commit for the user.
 
 Tell the user setup is complete. Skills find their configuration in `docs/agents/*.md` (reached from `CLAUDE.md`) or in `.work/config.md`. They can edit those files directly later; re-run this skill only to switch settings or start over.
 

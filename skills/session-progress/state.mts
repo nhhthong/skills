@@ -3,13 +3,15 @@
 //   node state.mts [work dir]                  the overview: config, git, epics, tickets, open points, next command
 //   node state.mts [work dir] --ticket <ID>    the brief for one ticket: header, blockers, open criteria,
 //                                              its requirement lines and the notes that bind it
+//   node state.mts [work dir] --can-deliver <ID>   the review gate: exits 1 when the ticket's review is missing or did not run
 //
 // Default work dir: `.work`. Reads only; exits 1 when the work dir or the ticket is missing.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readTickets, type Ticket } from '../plan-tickets/check-tickets.mts';
+import { isTyped, modeOf, notRunReason, reviewProblem, tierOf } from './review-line.mts';
 
 const NOTE_MAX = 320;
 const OPEN = new Set(['ready', 'in-progress', 'in-review', 'waiting']);
@@ -73,11 +75,14 @@ const git = (cwd: string, ...args: string[]): string => {
   }
 };
 
+const configText = (root: string, work: string): string =>
+  readIf(join(root, 'docs/agents/workflow.md')) || readIf(join(work, 'config.md'));
+
 const config = (root: string, work: string): string => {
-  const text = readIf(join(root, 'docs/agents/workflow.md')) || readIf(join(work, 'config.md'));
+  const text = configText(root, work);
   if (!text) return 'Config: none found (run /dev:setup-repo)';
   const value = (name: string): string => text.match(new RegExp(`\\*\\*${name}\\*\\*:\\s*\`([^\`]+)\``))?.[1] ?? 'not set';
-  return `Config: Mode ${value('Mode')} · Delivery ${value('Delivery')} · Storage ${value('Storage')}`;
+  return `Config: Mode ${modeOf(text) ?? 'not set'} · Delivery ${value('Delivery')} · Storage ${value('Storage')}`;
 };
 
 // The first marker in a status cell decides it, so "✅ D-3 (was ⚠️)" counts as decided.
@@ -87,6 +92,22 @@ const blockersOf = (t: Ticket, byId: Map<string, Ticket>): string[] =>
   t.blockedBy.filter((b) => !b.startsWith('#') && byId.get(b)?.status !== 'done' && byId.get(b)?.status !== 'dropped');
 
 const label = (t: Ticket, root: string): string => `${t.id} ${title(readFileSync(t.file, 'utf8'))} (${relative(root, t.file)})`;
+
+type Halt = { id: string; reason: string };
+// Every Markdown file counts, also one whose name `readTickets` does not accept: a stop must not hide behind a file name.
+const haltedIn = (work: string, tickets: Ticket[]): Halt[] => {
+  const dir = join(work, 'tickets');
+  if (!existsSync(dir)) return [];
+  const byFile = new Map(tickets.map((t) => [t.file, t.id]));
+  return readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name.endsWith('.md')).flatMap((f) => {
+    const file = join(f.parentPath, f.name);
+    const text = readFileSync(file, 'utf8');
+    const reason = /^dropped\b/.test(header(text, 'Status')) ? undefined : notRunReason(text);
+    return reason ? [{ id: byFile.get(file) ?? basename(file, '.md'), reason }] : [];
+  });
+};
+const stopLine = (halted: Halt[]): string =>
+  `stopped: ${halted.map((h) => `the review of ${h.id} did not run (${h.reason})`).join('; ')}. The user decides: fix the cause and run /dev:review-code ${halted[0].id}, or waive it`;
 
 export const overview = (work: string): string => {
   const root = dirname(resolve(work));
@@ -134,6 +155,9 @@ export const overview = (work: string): string => {
   list('Last notes', notes.slice(-5).map(noteLine));
 
   const wrong: string[] = [];
+  const unreviewed: string[] = [];
+  const typed: string[] = [];
+  const mode = modeOf(configText(root, work));
   if (active.length > 1) wrong.push(`${active.length} tickets are in progress at once: ${active.map((t) => t.id).join(', ')}`);
   for (const t of tickets) {
     if (t.status === 'done') {
@@ -142,10 +166,22 @@ export const overview = (work: string): string => {
       const text = readFileSync(t.file, 'utf8');
       if (t.type !== 'spike' && !/\bVERIFIED\b/.test(text.slice(Math.max(0, text.search(/^## Result/m))).replace(/NOT VERIFIED/g, ''))) wrong.push(`${t.id} is done but its Result has no VERIFIED verdict`);
     }
+    if (t.status === 'done' || t.status === 'in-review') {
+      const text = readFileSync(t.file, 'utf8');
+      // Before 2.4.0 the tier stood in `## Test plan` and no review was recorded.
+      const full = tierOf(text) === 'full' || /^[\s*`-]*Tier:[\s*`]*full\b/m.test(section(text, 'Test plan'));
+      if (isTyped(text) && mode !== 'empowerment') typed.push(t.id);
+      else if (full && !notRunReason(text) && reviewProblem({ text, mode })) unreviewed.push(t.id);
+    }
   }
+  if (unreviewed.length) wrong.push(`tier full, in-review or done with no recorded subagent review (or closed before 2.4.0): ${unreviewed.join(', ')}`);
+  list('Your review, not done yet', typed.map((id) => `/dev:review-code ${id}`));
   list('Looks wrong', wrong);
 
-  const next = active[0] ? `/dev:implement-ticket ${active[0].id} (resume at Step: ${header(readFileSync(active[0].file, 'utf8'), 'Step') || 'none'})`
+  // A review that did not run stops all work, whatever the ticket's status says.
+  const halted = haltedIn(work, tickets);
+  const next = halted.length ? stopLine(halted)
+    : active[0] ? `/dev:implement-ticket ${active[0].id} (resume at Step: ${header(readFileSync(active[0].file, 'utf8'), 'Step') || 'none'})`
     : frontier[0] ? `/dev:implement-ticket ${frontier[0].id}`
     : uncut.length ? '/dev:plan-tickets (decided requirements have no ticket)'
     : points.length ? 'nothing left to work: what remains waits on the open points above, each owed by the person it names'
@@ -164,8 +200,10 @@ export const brief = (work: string, id: string): string | undefined => {
   const text = readFileSync(t.file, 'utf8');
   const head = text.split(/^## /m)[0];
   const out: string[] = [`# ${t.id}: ${title(text)}`, `File: ${relative(root, t.file)} · Epic: ${t.epic}`];
-  for (const h of ['Type', 'Requirements', 'Status', 'Step', 'Base', 'Baseline', 'Files', 'Proof']) {
-    const v = header(text, h);
+  const halted = haltedIn(work, tickets);
+  if (halted.length) out.push(`STOP: work is ${stopLine(halted)}`);
+  for (const h of ['Type', 'Requirements', 'Status', 'Step', 'Base', 'Baseline', 'Files', 'Proof', 'Tier', 'Contained', 'Review']) {
+    const v = header(head, h);
     if (v) out.push(`${h}: ${v}`);
   }
   out.push(`Blocked by: ${t.blockedBy.length ? t.blockedBy.map((b) => `${b} (${byId.get(b)?.status ?? 'no file'})`).join(', ') : 'nothing'}`);
@@ -191,16 +229,43 @@ export const brief = (work: string, id: string): string | undefined => {
   return out.join('\n');
 };
 
+// Why the ticket with this id may not be delivered, or undefined when it may.
+// A review that did not run anywhere stops every delivery, not only its own ticket's.
+export const deliveryProblem = (work: string, id: string | undefined): string | undefined => {
+  const dir = join(work, 'tickets');
+  const tickets = existsSync(dir) ? readTickets(dir).tickets : [];
+  const found = tickets.filter((t) => t.id.toLowerCase() === id?.toLowerCase());
+  if (!found.length) return 'no ticket file';
+  if (found.length > 1) return `${found.length} tickets have this id: ${found.map((t) => t.file).join(', ')}`;
+  const halted = haltedIn(work, tickets);
+  if (halted.length) return stopLine(halted);
+  return reviewProblem({ text: readFileSync(found[0].file, 'utf8'), mode: modeOf(configText(dirname(resolve(work)), work)) });
+};
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const args = process.argv.slice(2);
+  const g = args.indexOf('--can-deliver');
+  const deliverId = g === -1 ? undefined : args.splice(g, 2)[1];
   const i = args.indexOf('--ticket');
   const id = i === -1 ? undefined : args.splice(i, 2)[1];
   const work = args[0] ?? '.work';
+  const extra = args.slice(1).concat(args.slice(0, 1).filter((a) => a.startsWith('--')));
+  if (extra.length) {
+    console.error(`state: does not understand ${extra.join(' ')}; give one work dir and at most one --ticket <ID> or --can-deliver <ID>`);
+    process.exit(1);
+  }
   if (!existsSync(work)) {
     console.error(`state: ${work} does not exist: the repo has no recorded work`);
     process.exit(1);
   }
-  if (i !== -1) {
+  if (g !== -1) {
+    const problem = deliveryProblem(work, deliverId);
+    if (problem) {
+      console.error(`can-deliver: ${deliverId ?? '(no id given)'}: NO: ${problem}`);
+      process.exit(1);
+    }
+    console.log(`can-deliver: ${deliverId}: yes`);
+  } else if (i !== -1) {
     const text = id ? brief(work, id) : undefined;
     if (!text) {
       console.error(`state: no ticket file for ${id ?? '(no id given)'} under ${join(work, 'tickets')}`);

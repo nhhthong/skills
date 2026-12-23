@@ -39,7 +39,7 @@ One line per skill: what it does, and when to reach for it. `type` = you type th
 - `/dev:debug-diagnose` (auto): build a loop that fails on the bug, then find and fix the cause. Use for a bug you cannot explain.
 
 ## review
-- `/dev:review-code` (auto): review a diff on Standards and Spec, plus Impact and Adversary for risky changes, in parallel. Use before you commit.
+- `/dev:review-code` (auto): review a diff on Standards and Spec, plus Adversary for risky tickets and Impact when the change reaches outside itself, in parallel. Use before you commit.
 - `/dev:review-impact` (auto): find what a change breaks outside its diff and prove why it is safe. Use for a risky diff or "what could this break".
 - `/dev:review-learn` (auto): write a learning note with Mermaid diagrams for a finished ticket or epic. Use after delivery, to share what was built.
 - `/dev:review-pr` (auto): shape a pull request body with evidence. Use when opening a PR.

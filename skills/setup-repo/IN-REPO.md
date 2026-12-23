@@ -17,13 +17,13 @@ Pick the file to edit: if `CLAUDE.md` exists, edit it; else if `AGENTS.md` exist
 
 ### Workflow
 
-[one-line summary: delivery mode and where notes live]. See `docs/agents/workflow.md`.
+[one-line summary: delivery mode, whether the user allows subagents, and where notes live]. See `docs/agents/workflow.md`.
 ```
 
 Write the docs files from the seed templates in this skill folder:
 
 - [issue-tracker-github.md](./issue-tracker-github.md), [issue-tracker-gitlab.md](./issue-tracker-gitlab.md), [issue-tracker-local.md](./issue-tracker-local.md) (replace `<PREFIX>` with the chosen prefix)
 - [domain.md](./domain.md)
-- [workflow.md](./workflow.md) (fill `Mode`, `Storage`, `Delivery` and the commit convention; for delivery `commit`, delete the `pr`-only lines; keep the default `Models` line unless the user names other models; keep the two reference sections as they are)
+- [workflow.md](./workflow.md) (fill `Mode`, `Subagents`, `Storage`, `Delivery` and the commit and branch templates; for delivery `commit`, delete the `pr`-only lines; keep the default `Models` line unless the user names other models; keep the two reference sections as they are)
 
 For an "other" tracker, write `docs/agents/issue-tracker.md` from scratch using the user's description.

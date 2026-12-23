@@ -23,7 +23,7 @@ Every ticket worked has a **local ticket file** under `.work/tickets/`, holding 
 
 **Keep the `Step:` line current**: before each step, replace its value with the step you are about to do (`identify`, `orient`, `fill gaps`, `plan proof`, `build`, `review`, `deliver`, `close`).
 
-Under `Mode: empowerment`, where a step says to ask or wait, take the recommended answer and write `ASK: <question> -> <answer>` in `## Result`; the `Always pause` list still stops you.
+Under `Mode: empowerment`, where a step says to ask or wait, take the recommended answer and write `ASK: <question> -> <answer>` in `## Result`; the `Always pause` list still stops you, and so do a review that did not run (step 5) and a question about starting subagents under `Subagents: ask first`: only the user answers those.
 
 ## Rigor follows the tier
 
@@ -44,7 +44,7 @@ Read [SEQUENCE.md](SEQUENCE.md) only for a sweep or migration, a bug ticket, or 
 
 - **A ticket id.** Read its file (the `--ticket` output names it). A ticket that exists only on the tracker: read it there and write `.work/tickets/tracked/<ID>-<slug>.md` in the template of [TICKET.md](../plan-tickets/TICKET.md), with a `Tracker:` line holding its URL.
 - **Pasted ticket text.** Write it as `.work/tickets/external/<ID>-<slug>.md`, with the id it already has: `Type` (a guess you state), `Requirements: none`, `Blocked by: None`, the acceptance criteria from the text, and `Files:` and `Proof:` once step 1 has found them.
-- **Nothing.** Resume the ticket the state output lists under `In progress`. With none, say so and suggest `/dev:session-progress`. Read its last `Step:` and `## Result`, compare with `git status` and `git diff --stat`, and **run the tests before writing more code**: the file can be one step behind the working tree. Continue from the recorded step instead of redoing finished ones, and trust a recorded claim only once the rerun proof agrees with it. A ticket at `Status: in-review` whose commit exists is closed as `done`.
+- **Nothing.** Resume the ticket the state output lists under `In progress`. With none, say so and suggest `/dev:session-progress`. Read its last `Step:` and `## Result`, compare with `git status` and `git diff --stat`, and **run the tests before writing more code**: the file can be one step behind the working tree. Continue from the recorded step instead of redoing finished ones, and trust a recorded claim only once the rerun proof agrees with it. A ticket at `Status: in-review` whose commit exists is closed as `done` once the gate in step 6 prints `yes`; on `NO`, go to step 5.
 - **`epic <slug>` or `all`** (only under `empowerment`). Work the ready tickets one after another (the state output's `Ready` list, lowest number first), each through steps 0 to 7. An in-progress ticket is resumed first. Skip a ticket at `Status: waiting`.
 
 Set `Status: in-progress`. Then **restate the goal** in three lines: what the user wants (the outcome, not the method), the problem in the code today, the smallest change you expect. When what you find later rules out the request as written, stop and say so instead of building around it.
@@ -64,12 +64,12 @@ Done when you can list the notes that bind the ticket, the files you will touch,
 
 ### 3. Plan the proof
 
-Call the Skill tool with "dev:test-plan". Done when the plan is in the ticket file under `## Test plan`.
+Call the Skill tool with "dev:test-plan". Done when the plan is in the ticket file under `## Test plan`, and `**Tier:**` and `**Contained:**` are filled in its header.
 
 ### 4. Build
 
-- **Base.** `Base:` must be a commit that holds everything but this ticket's work (the ticket file's own header edits ride with the ticket's commit). Planning files not yet committed (setup, spec index, tickets) are committed first under `empowerment` (`chore: plan <epic>`), or printed as a commit for the user. Then write `**Base:** <git rev-parse --short HEAD>` and, for tier `light` or `full`, `**Baseline:**` with the result of the plan's baseline command (`green`, `red: <failing checks>`, or `none: no code at Base`). A check red at `Base:` is pre-existing: list it under `## Result` and leave it, unless it hides this ticket's proof; then say so before building.
-- **Branch.** With delivery `pr`, work on a branch named by the repo's pattern. With `commit`, stay on the current branch.
+- **Base.** `Base:` must be a commit that holds everything but this ticket's work (the ticket file's own header edits ride with the ticket's commit). Planning files not yet committed (setup, spec index, tickets) are committed first under `empowerment` (`chore: plan <epic>`, reworded to the `Commit title` template), or printed as a commit for the user. Then write `**Base:** <git rev-parse --short HEAD>` and, for tier `light` or `full`, `**Baseline:**` with the result of the plan's baseline command (`green`, `red: <failing checks>`, or `none: no code at Base`). A check red at `Base:` is pre-existing: list it under `## Result` and leave it, unless it hides this ticket's proof; then say so before building.
+- **Branch.** With delivery `pr`, work on a branch named by the `Branch names` template in `workflow.md`. With `commit`, stay on the current branch.
 - **Bug ticket.** Call the Skill tool with "dev:debug-diagnose" and let it lead.
 - **Tier `check`.** Make the change, run the plan's command.
 - **Tier `light` or `full`.** Call the Skill tool with "dev:test-tdd" and build one slice at a time at the plan's seams.
@@ -84,23 +84,36 @@ Done when every criterion is ticked and the proof is green on the current code, 
 
 ### 5. Review
 
-- **Tier `check`**: none. Write `skip: review: tier check`.
-- **`micromanagement`**: write `skip: review: typed` and name `/dev:review-code <ID>` next to the commit commands.
-- **`empowerment`, tier `light`**: read your own diff once (`git diff <Base>`) against the ticket's criteria and the repo's written standards. Fix what breaks a criterion; list the rest under `## Result`. No subagents.
-- **`empowerment`, tier `full`**: call the Skill tool with "dev:review-code" and the ticket id. Each Act on finding is fixed, or written under `## Result` with the reason it stays.
+Record the outcome on the `**Review:**` line of the ticket's header. It takes one of these values, alone on the line; notes go under `## Result`.
+
+- **The line already holds `waived: ...`, or `subagents: ...` for the diff as it stands** (a resumed ticket): keep it and go to step 6. Never replace a waiver.
+- **Tier `check`**: no review. Write `none`.
+- **`micromanagement`, tier `light` or `full`**: write `typed` and name `/dev:review-code <ID>` next to the commit commands.
+- **`empowerment`, tier `light`**: read your own diff once (`git diff <Base>`) against the ticket's criteria and the repo's written standards. Fix what breaks a criterion; list the rest under `## Result`. No subagents. Write `self`.
+- **`empowerment`, tier `full`**: call the Skill tool with "dev:review-code" and the ticket id. Each Act on finding is fixed, or written under `## Result` with the reason it stays. The skill writes `subagents: <axes>`; reading your own diff never stands in for it.
+- **The change turned out wider than planned** (a caller, stored data or a shared record the plan missed): replace `**Contained:**` with `no: <what it reaches>` and `**Tier:**` with `full`, add the tests, and review it as `full`.
+- **The review did not run** (`not-run: <reason>`): stop here and wait for the user, also in an `epic` or `all` loop. No commit, no pull request, no next ticket. The gate refuses every ticket until the user decides.
 
 ### 6. Deliver and close
 
+**Gate.** Before setting `Status` to `in-review` or `done`, and before any commit, push, pull request or printed delivery command, run
+
+```
+node <skills folder>/session-progress/state.mts --can-deliver <ID>
+```
+
+It must print `yes`. A missing or wrong `Tier` or `Contained` line, as in a ticket from before 2.4.0, is written as step 2 of `dev:test-plan` says. Anything else sends you back to step 5; never edit a header line just to pass. Without Node, compare the `**Tier:**`, `**Contained:**` and `**Review:**` lines with the forms above.
+
 One commit carries the code and the closed ticket file. Before committing, fill the ticket file:
 
-- `## Result`: the goal in one line, what changed; the proof command, the output lines that decide it, and the verdict (`VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`); pre-existing failures; decisions made (`ASK:` lines, `D-n` ids); follow-ups; the `Applied:` line and `skip:` lines. Do not write the commit hash: `git log --grep '<ID>'` finds it.
+- `## Result`: the goal in one line, what changed; the proof command, the output lines that decide it, and the verdict (`VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`); pre-existing failures; decisions made (`ASK:` lines, `D-n` ids); follow-ups; the review's findings and what became of each; the `Applied:` line and `skip:` lines. Do not write the commit hash: `git log --grep '<ID>'` finds it.
 - `Status`: under `empowerment` with delivery `commit`, `done`. In every other case `in-review`, turned to `done` when the user confirms the commit or merge, or when a later session finds the commit on the branch.
 - An `F-n` line confirmed by this ticket is appended again as `(confirmed)`.
 - In `.work/spec-index.md`, when it has them: the epic's line in `## Epics` gains this ticket's id and a gist of at most ten words; an `Infrastructure` row this ticket built says so.
 
 Then deliver, as `workflow.md` says. Under `micromanagement`, **do not run `git commit` or `git push`**: print the message and the commands (a direct request in this session to run them is honoured). Under `empowerment`, run them, never with force.
 
-- **commit**: the message in the repo's convention, naming the ticket id; `git add` with the explicit files from `git status`. Under `in-repo` storage that includes `.work/` (tickets, spec, notes, plans) except `.work/proof/`. More than one unit of work: one commit per unit, in the order [SEQUENCE.md](SEQUENCE.md) gives.
+- **commit**: title and body by the `Commit title` and `Commit body` templates in `workflow.md` (an older file has one `Commit messages` line), naming the ticket id; `git add` with the explicit files from `git status`. Under `in-repo` storage that includes `.work/` (tickets, spec, notes, plans) except `.work/proof/`. More than one unit of work: one commit per unit, in the order [SEQUENCE.md](SEQUENCE.md) gives.
 - **pr**: check the diff against the PR size cap first; over it, stop and propose a split (`/dev:plan-ticket-change split <ID>`; under `empowerment`, call it yourself). Then the commit as above, `git push -u origin <branch>`, and the command that opens the pull request, with the body from "dev:review-pr". The repo's PR template wins.
 
 A tracker ticket: mirror the status on the tracker after delivery (`Tracker and pull request writes` in `workflow.md`).

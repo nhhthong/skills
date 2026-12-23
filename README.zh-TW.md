@@ -6,7 +6,7 @@
 
 [![Antigravity plugin](https://img.shields.io/badge/Antigravity-plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google/docs/build-plugins/)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=anthropic&logoColor=white)](https://code.claude.com/docs/en/plugins)
-[![Version](https://img.shields.io/badge/version-2.3.0-2F5BFF)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.4.0-2F5BFF)](CHANGELOG.md)
 [![Skills](https://img.shields.io/badge/skills-37-6A3DF0)](#技能列表)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A522.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 
@@ -26,6 +26,7 @@
 
 - **以證據說話，而非口頭宣稱。** 只有在先前見過失敗後，對真實程式碼執行指令並輸出 `VERIFIED` 時，一張工單才算完成。
 - **依風險調整流程。** 單行修改只需執行現有建置；涉及儲存資料、外部呼叫端或金流時，則依風險撰寫測試並進行更深入的審查。
+- **獨立審查。** 高風險工單由 3 至 5 個未參與撰寫程式的子代理審查。若子代理無法啟動，工作會停止並等待你決定。
 - **低成本接續工作。** 筆記、工單與規格索引（spec index）皆保存在 `.work/` 目錄下；執行一個指令即可掌握目前進度。
 - **由你決定自主程度。** `micromanagement` 模式會先詢問你並印出 git 指令讓你執行；`empowerment` 模式則由代理自行決策、以 `ASK:` 記錄每個選擇並自動 commit。兩種模式在刪除資料、執行共用 migration、部署或向客戶發送訊息前都會停下來確認。
 
@@ -69,6 +70,13 @@ claude plugin marketplace add nhhthong/skills
 claude plugin install dev@nhhthong-skills
 ```
 
+更新外掛（完成後重新啟動 Claude Code）：
+
+```bash
+claude plugin marketplace update nhhthong-skills
+claude plugin update dev@nhhthong-skills
+```
+
 ### 在你的專案中使用
 
 在 Antigravity / Antigravity CLI 中，使用 `/<skill-name>` 呼叫技能（例如 `/setup-repo`）。在 Claude Code 中，請加上前綴 `/dev:`（例如 `/dev:setup-repo`）：
@@ -86,6 +94,7 @@ claude plugin install dev@nhhthong-skills
 ```bash
 node skills/session-progress/state.mts               # 顯示設定、git 狀態、epic、工單、未決事項與下一步指令
 node skills/session-progress/state.mts --ticket T-4  # 查看單一工單、對應需求條目與相關約束筆記
+node skills/session-progress/state.mts --can-deliver T-4  # 該工單能否交付？缺少審查時以 1 結束
 ```
 
 ## 技能列表
@@ -140,7 +149,7 @@ node skills/session-progress/state.mts --ticket T-4  # 查看單一工單、對�
 
 **Review（審查檢視）**：檢查產出品質
 
-- [`review-code`](skills/review-code/SKILL.md) (代理觸發): 依 Standards 與 Spec 審查；當既有程式會讀取被修改的資料時，額外執行 Impact 與 Adversary 審查。
+- [`review-code`](skills/review-code/SKILL.md) (代理觸發): 依 Standards 與 Spec 審查；高風險工單額外執行 Adversary；變更影響到外部時，再執行 Impact。
 - [`review-impact`](skills/review-impact/SKILL.md) (代理觸發): 透過實際執行程式碼，驗證變更是否影響 diff 以外的功能。
 - [`review-learn`](skills/review-learn/SKILL.md) (代理觸發): 為已完成的工單或 epic 整理學習筆記。
 - [`review-pr`](skills/review-pr/SKILL.md) (代理觸發): 產生 PR 說明：視覺化摘要、驗證證據與合併風險。

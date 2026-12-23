@@ -1,15 +1,16 @@
 # Adversary
 
-The Adversary axis tries to break the change, and keeps only what a run proves. It runs under the same rule as Impact (step 4 of [SKILL.md](SKILL.md)). Impact asks what the change reaches; Adversary asks what input or timing makes it fail.
+The Adversary axis tries to break the change, and keeps only what a run proves. Step 4 of [SKILL.md](SKILL.md) says when it runs and with how many. Impact asks what the change reaches; Adversary asks what input or timing makes it fail.
 
 ## Spawning
 
-- **2 or 3 adversaries**, each with one lens picked from the diff. Pick the lenses that the change can fail on:
+- **1 or 2 adversaries**, each with one lens picked from the diff. Pick the lens the change is most likely to fail on:
   - **Timing**: concurrency, retries, ordering, a crash halfway, running twice.
   - **Data**: what leaves the process (a response, a column, a message, a file) read by an old or a new reader.
   - **Inputs**: empty, huge, malformed, unicode, negative, duplicate, and the boundaries of each limit.
-  - **Failure**: a dependency that times out or errors, a partial write, the rollback path.
-- **Mixed models.** Give the adversaries the models the `Models:` line in `workflow.md` names for `adversary`; with none named, run one on `opus` and one on `sonnet`. Different models miss different things. Say which model found each finding.
+  - **Failure**: a dependency that times out or errors, a partial write, the rollback path. For each error, timeout and early-exit branch, run it and check two things: the data it returns went through the same filters as the success path (permissions, tenant, limits), and the message shown is still true when the operation succeeded only in part.
+- **Failure comes first**, also when only one runs, when the diff adds, edits or reuses a fallback, a `catch`, a timeout, an early exit, an error message, or an operation that saves in more than one step. A branch the diff edits is in scope even when its fault is older than the diff.
+- **Mixed models.** Give the adversaries the models the `Models:` line in `workflow.md` names for `adversary`; with none named, run one on `opus` and one on `sonnet`. A single adversary takes the first model. Different models miss different things. Say which model found each finding.
 - **Hands off the tree.** Adversaries do not edit tracked files. A script they write goes to `.work/proof/adversary-<lens>/`, calls the real code, and is run there.
 
 ## Brief
