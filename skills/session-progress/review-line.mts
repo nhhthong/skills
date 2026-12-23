@@ -10,10 +10,10 @@
 export type Tier = 'check' | 'light' | 'full';
 export type Mode = 'micromanagement' | 'empowerment' | 'unreadable';
 
+const WRITE_PLAN = 'Step 2 of dev:test-plan writes the Tier and Contained lines';
 const CONTAINED_FORMS = '`yes: <file:line of each caller, or the search that found none>` or `no: <what it reaches>`';
 const REVIEW_FORMS = [
-  '`subagents: Standards, Spec, Impact, Adversary`',
-  '`subagents: Standards, Spec, Adversary` (Contained: yes)',
+  '`subagents: <the axes that ran, from Standards, Spec, Impact, Adversary, in that order>`',
   '`self` (tier light)',
   '`none` (tier check)',
   '`typed` (micromanagement)',
@@ -42,17 +42,19 @@ const field = (text: string, name: string): Field => {
   return value === '' ? { problem: `**${name}:** is empty` } : { value };
 };
 
-// Text a person has to fill in: not empty, not the template, not a bare yes or dots.
+// Text a person has to fill in: not empty, not dots, not the template.
 const isFilled = (text: string): boolean => {
   const t = text.replace(/["'“”`]/g, '').trim();
-  return /[\p{L}\p{N}]/u.test(t) && !/^<[^<>]*>$/.test(t) && !/^(yes|no|ok|true|none|n\/a)\W*$/i.test(t);
+  return /[\p{L}\p{N}]/u.test(t) && !/^<[^<>]*>$/.test(t);
 };
+const isEvidence = (text: string): boolean => isFilled(text) && !/^(yes|no|ok|true|none|n\/a)\W*$/i.test(text.trim());
 
 // The reason a review did not run, from any spelling of `not-run`, so the stop is never missed.
+// A sentence that goes on after the words ("not run by default") is prose, not a stop.
 export const notRunReason = (text: string): string | undefined => {
   const head = text.split(/^## /m)[0];
-  const reason = head.match(/^[\s*_`-]*Review[*_`\s]*:[\s*_`]*not[- ]run\b[:\s]*(.*)$/im)?.[1];
-  return reason === undefined ? undefined : reason.trim() || 'no reason given';
+  const stop = head.match(/^[ \t*_`-]*Review[*_` \t]*:[ \t*_`]*not[- ]run[ \t*_`]*(?:[:(–—-](.*))?\r?$/im);
+  return stop ? stop[1]?.trim() || 'no reason given' : undefined;
 };
 
 export const tierOf = (text: string): Tier | undefined => {
@@ -67,12 +69,14 @@ export const isTyped = (text: string): boolean => {
   return 'value' in review && review.value === 'typed';
 };
 
+const AXES = ['Standards', 'Spec', 'Impact', 'Adversary'];
+
 const subagentProblem = ({ axes, tier, contained }: { axes: string; tier: Tier; contained: boolean }): string | undefined => {
-  if (axes === 'Standards, Spec, Impact, Adversary') return undefined;
-  if (axes === 'Standards, Spec, Adversary')
-    return contained ? undefined : 'Impact did not run, and **Contained:** is no';
-  if (axes === 'Standards, Spec' && tier !== 'full') return undefined;
-  return `"subagents: ${axes}" is not a complete review for tier ${tier}`;
+  const ran = axes.split(', ');
+  if (AXES.filter((a) => ran.includes(a)).join(', ') !== axes) return `"subagents: ${axes}" is not a list of ${AXES.join(', ')}, in that order`;
+  const needed = AXES.filter((a) => a === 'Standards' || a === 'Spec' || (tier === 'full' && (a === 'Adversary' || !contained)));
+  const missing = needed.filter((a) => !ran.includes(a));
+  return missing.length ? `${missing.join(', ')} did not run: tier ${tier} with **Contained:** ${contained ? 'yes' : 'no'} needs ${needed.join(', ')}` : undefined;
 };
 
 // Why this ticket may not be delivered yet, or undefined when its review is recorded.
@@ -82,14 +86,14 @@ export const reviewProblem = ({ text, mode }: { text: string; mode: Mode | undef
   if (/^\*\*Type:\*\*\s*spike\b/m.test(text.split(/^## /m)[0])) return undefined;
 
   const tierField = field(text, 'Tier');
-  if ('problem' in tierField) return tierField.problem;
+  if ('problem' in tierField) return `${tierField.problem}. ${WRITE_PLAN}`;
   const tier = tierOf(text);
   if (!tier) return `**Tier:** is check, light or full and nothing else, found "${tierField.value}"`;
 
   const containedField = field(text, 'Contained');
-  if ('problem' in containedField) return containedField.problem;
+  if ('problem' in containedField) return `${containedField.problem}. ${WRITE_PLAN}`;
   const [, answer, reason] = containedField.value.match(/^(yes|no): (.*)$/) ?? [];
-  if (!answer || !isFilled(reason)) return `**Contained:** is ${CONTAINED_FORMS}, found "${containedField.value}"`;
+  if (!answer || !isEvidence(reason)) return `**Contained:** is ${CONTAINED_FORMS}, found "${containedField.value}"`;
   const contained = answer === 'yes';
   if (tier !== 'full' && !contained) return `tier ${tier} needs **Contained:** yes; with no, the tier is full`;
 

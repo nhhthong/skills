@@ -7,8 +7,8 @@
 //
 // Default work dir: `.work`. Reads only; exits 1 when the work dir or the ticket is missing.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readTickets, type Ticket } from '../plan-tickets/check-tickets.mts';
 import { isTyped, modeOf, notRunReason, reviewProblem, tierOf } from './review-line.mts';
@@ -94,10 +94,18 @@ const blockersOf = (t: Ticket, byId: Map<string, Ticket>): string[] =>
 const label = (t: Ticket, root: string): string => `${t.id} ${title(readFileSync(t.file, 'utf8'))} (${relative(root, t.file)})`;
 
 type Halt = { id: string; reason: string };
-const haltedIn = (tickets: Ticket[]): Halt[] => tickets.flatMap((t) => {
-  const reason = t.status === 'dropped' ? undefined : notRunReason(readFileSync(t.file, 'utf8'));
-  return reason ? [{ id: t.id, reason }] : [];
-});
+// Every Markdown file counts, also one whose name `readTickets` does not accept: a stop must not hide behind a file name.
+const haltedIn = (work: string, tickets: Ticket[]): Halt[] => {
+  const dir = join(work, 'tickets');
+  if (!existsSync(dir)) return [];
+  const byFile = new Map(tickets.map((t) => [t.file, t.id]));
+  return readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name.endsWith('.md')).flatMap((f) => {
+    const file = join(f.parentPath, f.name);
+    const text = readFileSync(file, 'utf8');
+    const reason = /^dropped\b/.test(header(text, 'Status')) ? undefined : notRunReason(text);
+    return reason ? [{ id: byFile.get(file) ?? basename(file, '.md'), reason }] : [];
+  });
+};
 const stopLine = (halted: Halt[]): string =>
   `stopped: ${halted.map((h) => `the review of ${h.id} did not run (${h.reason})`).join('; ')}. The user decides: fix the cause and run /dev:review-code ${halted[0].id}, or waive it`;
 
@@ -162,7 +170,7 @@ export const overview = (work: string): string => {
       const text = readFileSync(t.file, 'utf8');
       // Before 2.4.0 the tier stood in `## Test plan` and no review was recorded.
       const full = tierOf(text) === 'full' || /^[\s*`-]*Tier:[\s*`]*full\b/m.test(section(text, 'Test plan'));
-      if (full && isTyped(text) && mode !== 'empowerment') typed.push(t.id);
+      if (isTyped(text) && mode !== 'empowerment') typed.push(t.id);
       else if (full && !notRunReason(text) && reviewProblem({ text, mode })) unreviewed.push(t.id);
     }
   }
@@ -171,7 +179,7 @@ export const overview = (work: string): string => {
   list('Looks wrong', wrong);
 
   // A review that did not run stops all work, whatever the ticket's status says.
-  const halted = haltedIn(tickets);
+  const halted = haltedIn(work, tickets);
   const next = halted.length ? stopLine(halted)
     : active[0] ? `/dev:implement-ticket ${active[0].id} (resume at Step: ${header(readFileSync(active[0].file, 'utf8'), 'Step') || 'none'})`
     : frontier[0] ? `/dev:implement-ticket ${frontier[0].id}`
@@ -192,7 +200,7 @@ export const brief = (work: string, id: string): string | undefined => {
   const text = readFileSync(t.file, 'utf8');
   const head = text.split(/^## /m)[0];
   const out: string[] = [`# ${t.id}: ${title(text)}`, `File: ${relative(root, t.file)} · Epic: ${t.epic}`];
-  const halted = haltedIn(tickets);
+  const halted = haltedIn(work, tickets);
   if (halted.length) out.push(`STOP: work is ${stopLine(halted)}`);
   for (const h of ['Type', 'Requirements', 'Status', 'Step', 'Base', 'Baseline', 'Files', 'Proof', 'Tier', 'Contained', 'Review']) {
     const v = header(head, h);
@@ -229,7 +237,7 @@ export const deliveryProblem = (work: string, id: string | undefined): string | 
   const found = tickets.filter((t) => t.id.toLowerCase() === id?.toLowerCase());
   if (!found.length) return 'no ticket file';
   if (found.length > 1) return `${found.length} tickets have this id: ${found.map((t) => t.file).join(', ')}`;
-  const halted = haltedIn(tickets);
+  const halted = haltedIn(work, tickets);
   if (halted.length) return stopLine(halted);
   return reviewProblem({ text: readFileSync(found[0].file, 'utf8'), mode: modeOf(configText(dirname(resolve(work)), work)) });
 };
@@ -241,6 +249,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const i = args.indexOf('--ticket');
   const id = i === -1 ? undefined : args.splice(i, 2)[1];
   const work = args[0] ?? '.work';
+  const extra = args.slice(1).concat(args.slice(0, 1).filter((a) => a.startsWith('--')));
+  if (extra.length) {
+    console.error(`state: does not understand ${extra.join(' ')}; give one work dir and at most one --ticket <ID> or --can-deliver <ID>`);
+    process.exit(1);
+  }
   if (!existsSync(work)) {
     console.error(`state: ${work} does not exist: the repo has no recorded work`);
     process.exit(1);

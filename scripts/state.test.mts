@@ -158,8 +158,8 @@ test('review gate: which axes a full ticket needs follows Contained', () => {
   assert.equal(gate({}), 'yes');
   assert.equal(gate({ contained: ALONE, review: 'subagents: Standards, Spec, Adversary' }), 'yes');
   assert.equal(gate({ contained: ALONE }), 'yes');
-  assert.match(gate({ review: 'subagents: Standards, Spec, Adversary' }), /Impact did not run/);
-  assert.match(gate({ contained: ALONE, review: 'subagents: Standards, Spec' }), /not a complete review/);
+  assert.match(gate({ review: 'subagents: Standards, Spec, Adversary' }), /Impact did not run: tier full with \*\*Contained:\*\* no/);
+  assert.match(gate({ contained: ALONE, review: 'subagents: Standards, Spec' }), /Adversary did not run/);
 });
 
 test('review gate: only the fixed forms pass', () => {
@@ -168,9 +168,11 @@ test('review gate: only the fixed forms pass', () => {
     'subagents unavailable, reviewed inline: Standards, Spec, Impact, Adversary',
     'subagents: Standards, Spec, Impact (inline), Adversary', `${ALL} | Adversary not run`,
     'waived: <the user\'s words>', 'waived: ""', 'waived: ...', 'not-run: no Agent tool', 'NOT RUN: no Agent tool',
-    '<added by /dev:implement-ticket; leave empty>',
+    '<added by /dev:implement-ticket; leave empty>', 'not-run:', 'not-run',
   ]) assert.notEqual(gate({ review }), 'yes', review);
-  assert.equal(gate({ review: 'waived: "cứ merge đi"' }), 'yes');
+  for (const review of ['waived: "cứ merge đi"', 'waived: "ok"', 'waived: yes']) assert.equal(gate({ review }), 'yes', review);
+  assert.equal(gate({ tier: 'light', contained: ALONE, review: 'subagents: Standards, Spec, Impact' }), 'yes');
+  assert.match(gate({ review: 'subagents: Spec, Standards, Impact, Adversary' }), /in that order/);
   for (const tier of ['light, raised to full', 'light -> full', 'Full', '<check | light | full>']) assert.match(gate({ tier }), /Tier:\*\* is check/, tier);
   for (const contained of ['yes', 'yes: ...', 'yes: <file:line of each caller, or the search that found none>', 'no', 'no: no'])
     assert.match(gate({ contained }), /Contained:\*\* is/, contained);
@@ -179,6 +181,8 @@ test('review gate: only the fixed forms pass', () => {
 test('review gate: a second header line in any spelling is refused, and prose or fences below are not read', () => {
   assert.match(gate({ extra: '**Review**: not-run: x' }), /did not run/);
   assert.match(gate({ extra: 'Review: self' }), /2 Review lines/);
+  assert.match(gate({ review: 'not-run:', extra: '\n**What to build:** the thing.' }), /did not run \(no reason given\)/);
+  assert.match(gate({ extra: 'Review: not run by default, until a manager opens it.' }), /2 Review lines/);
   assert.match(gate({ extra: '- **Tier**: light' }), /2 Tier lines/);
   assert.equal(gate({ body: '```npm test``` passed\nReview: pending moderation\n```\n## Changelog\nTier: light' }), 'yes');
   assert.equal(reviewProblem({ text: gated({}).replace(/\n/g, '\r\n'), mode: 'empowerment' }), undefined);
@@ -216,6 +220,15 @@ test('review gate: not-run stops every delivery and every next step until it is 
   put('01', 'T-1', 'done', 'waived: ship it');
   assert.equal(deliver('T-2').status, 0);
   assert.match(overview(work), /Next: \/dev:implement-ticket T-2/);
+  put('01', 'T-1', 'dropped', 'not-run: x');
+  assert.equal(deliver('T-2').status, 0);
+  const odd = join(work, 'tickets/sync/PROJ_9.md');
+  writeFileSync(odd, '# PROJ-9: x\n\n**Status:** in-progress\n**Review:** not-run: no tool\n');
+  assert.match(deliver('T-2').stderr, /review of PROJ_9 did not run/);
+  assert.match(overview(work), /Next: stopped: the review of PROJ_9/);
+  writeFileSync(odd, '# PROJ-9: x\n');
+  for (const args of [[work, '--can-deliver', 'T-2', 'T-3'], [work, '--can-deliver=T-2'], ['--can-deliver=T-2']])
+    assert.equal(spawnSync(process.execPath, [STATE, ...args], { encoding: 'utf8' }).status, 1, args.join(' '));
   assert.equal(deliver('T-99').status, 1);
   assert.equal(deliver('').status, 1);
 });
@@ -231,6 +244,8 @@ test('overview: full tickets without a recorded review, old ones included, and t
   writeFileSync(join(work, '../docs/agents/workflow.md'), '- **Mode**: `micromanagement`\n');
   assert.match(overview(work), /Your review, not done yet:\n- \/dev:review-code T-1/);
   assert.doesNotMatch(overview(work), /Looks wrong/);
+  writeFileSync(file, base.replace('**Step:** build', `**Tier:** light\n**Contained:** ${ALONE}\n**Review:** typed`));
+  assert.match(overview(work), /Your review, not done yet:\n- \/dev:review-code T-1/);
 });
 
 test('delivery: an id shared by two tickets is refused', () => {

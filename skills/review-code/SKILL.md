@@ -69,7 +69,7 @@ This is the one rule for which axes run; other skills point here. Standards and 
 | Tier `full` with `Contained: yes` | Standards, Spec, Adversary | 1 |
 | Tier `check` or `light` | Standards, Spec | 0 |
 
-With no ticket, or one without these lines, answer `contained` yourself as step 2 of `dev:test-plan` does. A diff that changes data something already reads is `no`: the request or response of an existing route, a schema or stored format with rows in it, a message a consumer parses, a public type with callers. A new route, table or type that nothing uses yet is `yes`.
+A ticket without these lines gets them first, as step 2 of `dev:test-plan` says. With no ticket, answer `contained` yourself the same way: `no` takes the first row, `yes` the last. A diff that changes data something already reads is `no`: the request or response of an existing route, a schema or stored format with rows in it, a message a consumer parses, a public type with callers. A new route, table or type that nothing uses yet is `yes`.
 
 An axis the user asks for always runs. Reuse the reply when the ticket's `Applied:` line already lists `dev:review-impact` for this diff. Say in the summary which axes were left out and why.
 
@@ -118,12 +118,10 @@ Present each axis under its own heading (`## Standards`, `## Spec`, `## Impact`,
 
 End with a one-line summary: Act-on findings per axis, the worst issue _within each axis_ (if any), and whether Impact and Adversary ran or were skipped. Don't pick a single winner across axes: that's the reranking the separation exists to prevent.
 
-The review covers the ticket you were given, or, for a commit or branch, every ticket whose work is in the diff (the ids in the commit list). Replace the `**Review:**` line in the header of each with the one that matches what ran, and nothing else on the line:
+The review covers the ticket you were given, or, for a commit or branch, every ticket whose work is in the diff (the ids in the commit list). Replace the `**Review:**` line in the header of each with the axes that ran, in this order, and nothing else on the line. Leave a `waived:` line as it is, unless the user asked for this review.
 
 ```
 **Review:** subagents: Standards, Spec, Impact, Adversary
-**Review:** subagents: Standards, Spec, Adversary
-**Review:** subagents: Standards, Spec
 ```
 
 An axis counts when its sub-agent reported; a reused `review-impact` reply counts as Impact. With no spec, Spec has nothing to report and no ticket to record on. Under `## Result` add `Findings: <n> act on, <n> fixed, <n> kept`, with the lenses used and the reason for each one kept.

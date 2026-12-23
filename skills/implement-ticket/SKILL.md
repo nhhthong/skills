@@ -86,6 +86,7 @@ Done when every criterion is ticked and the proof is green on the current code, 
 
 Record the outcome on the `**Review:**` line of the ticket's header. It takes one of these values, alone on the line; notes go under `## Result`.
 
+- **The line already holds `waived: ...`, or `subagents: ...` for the diff as it stands** (a resumed ticket): keep it and go to step 6. Never replace a waiver.
 - **Tier `check`**: no review. Write `none`.
 - **`micromanagement`, tier `light` or `full`**: write `typed` and name `/dev:review-code <ID>` next to the commit commands.
 - **`empowerment`, tier `light`**: read your own diff once (`git diff <Base>`) against the ticket's criteria and the repo's written standards. Fix what breaks a criterion; list the rest under `## Result`. No subagents. Write `self`.
@@ -101,7 +102,7 @@ Record the outcome on the `**Review:**` line of the ticket's header. It takes on
 node <skills folder>/session-progress/state.mts --can-deliver <ID>
 ```
 
-It must print `yes`. Anything else sends you back to step 5; never edit a header line just to pass. Without Node, compare the `**Tier:**`, `**Contained:**` and `**Review:**` lines with the forms above.
+It must print `yes`. A missing or wrong `Tier` or `Contained` line, as in a ticket from before 2.4.0, is written as step 2 of `dev:test-plan` says. Anything else sends you back to step 5; never edit a header line just to pass. Without Node, compare the `**Tier:**`, `**Contained:**` and `**Review:**` lines with the forms above.
 
 One commit carries the code and the closed ticket file. Before committing, fill the ticket file:
 
