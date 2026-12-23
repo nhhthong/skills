@@ -99,20 +99,22 @@ export const codeTree = (root: string, rev?: string): string | undefined => {
   }
 };
 
-// The reviewed code is in a commit, exactly as reviewed.
-const committed = (root: string, tree: string): boolean =>
-  git(root, 'log', '-50', '--format=%H').split('\n').filter(Boolean).some((c) => codeTree(root, c) === tree);
-
-// A recorded review covers the code it read, not what was edited afterwards.
-const snapshotProblem = (root: string, text: string): string | undefined => {
+// A recorded review covers the code it read, not what was edited afterwards. Checked until the ticket is delivered:
+// once a commit holds the ticket file as in-review or done, later work changes the code without touching its review.
+const snapshotProblem = (root: string, file: string, text: string): string | undefined => {
   const head = text.split(/^## /m)[0];
-  if (!/^(subagents: |self$)/.test(header(head, 'Review'))) return undefined;
+  const review = header(head, 'Review');
+  if (!/^(subagents: |self$)/.test(review)) return undefined;
+  const delivered = /^(in-review|done)$/.test(header(head, 'Status'))
+    && git(root, 'ls-files', file) !== '' && git(root, 'status', '--porcelain', '--', file) === '';
+  if (delivered) return undefined;
   const now = codeTree(root);
   if (!now) return undefined;
   const reviewed = header(head, 'Reviewed');
-  if (!/^[0-9a-f]{40,64}$/.test(reviewed)) return 'no **Reviewed:** line with the id that `--snapshot` printed for the code the review read';
-  if (reviewed === now || (now === codeTree(root, 'HEAD') && committed(root, reviewed))) return undefined;
-  return `the code changed after the review. See it with \`git diff ${reviewed} ${now}\` and have it reviewed as "Fixes after a review" in dev:review-code says; never just replace the id`;
+  if (!/^[0-9a-f]{40,64}$/.test(reviewed)) return 'no **Reviewed:** line with the id `--snapshot` printed for the code the review read: review it again';
+  if (reviewed === now) return undefined;
+  const again = review === 'self' ? 'read that change yourself and write the new id' : 'have it read as "Fixes after a review" in dev:review-code says; never just replace the id';
+  return `the code changed after the review. See it with \`git diff ${reviewed} ${now}\`, then ${again}`;
 };
 
 const configText = (root: string, work: string): string =>
@@ -281,32 +283,7 @@ export const deliveryProblem = (work: string, id: string | undefined): string | 
   if (halted.length) return stopLine(halted);
   const root = dirname(resolve(work));
   const text = readFileSync(found[0].file, 'utf8');
-  return reviewProblem({ text, mode: modeOf(configText(root, work)) }) ?? snapshotProblem(root, text);
-};
-
-// Why code may not be committed now, or undefined. For the commit hook, which cannot know the ticket being committed:
-// it asks the gate about every ticket whose work is not yet in a commit.
-export const commitProblem = (work: string): string | undefined => {
-  const root = dirname(resolve(work));
-  const dir = join(work, 'tickets');
-  if (!existsSync(dir)) return undefined;
-  // Only `.work/` differs from HEAD: a planning commit, nothing to review.
-  const now = codeTree(root);
-  if (!now || now === codeTree(root, 'HEAD')) return undefined;
-  const tickets = readTickets(dir).tickets;
-  const halted = haltedIn(work, tickets);
-  if (halted.length) return stopLine(halted);
-  for (const t of tickets) {
-    if (t.status !== 'in-progress' && t.status !== 'in-review' && t.status !== 'done') continue;
-    if (t.status !== 'in-progress') {
-      const reviewed = header(readFileSync(t.file, 'utf8'), 'Reviewed');
-      const unchanged = git(root, 'ls-files', t.file) !== '' && git(root, 'status', '--porcelain', '--', t.file) === '';
-      if (reviewed ? committed(root, reviewed) : unchanged) continue;
-    }
-    const problem = deliveryProblem(work, t.id);
-    if (problem) return `${t.id}: ${problem}`;
-  }
-  return undefined;
+  return reviewProblem({ text, mode: modeOf(configText(root, work)) }) ?? snapshotProblem(root, resolve(found[0].file), text);
 };
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

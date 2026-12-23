@@ -10,8 +10,7 @@ A review that did not happen can no longer pass as one. From a field report wher
 
 - Tickets: header lines `Tier`, `Contained` and `Review`, in a fixed form.
 - `state.mts --can-deliver <ID>`: checks those lines before any commit or pull request. It checks the form, not the truth.
-- Tickets: a fourth header line `Reviewed`, the id from `state.mts --snapshot`. The gate refuses when the code changed after the review; `review-code` has one reviewer read the fixes.
-- Claude Code: a plugin hook refuses a `git commit` of ticket work that does not pass the gate. Not available in Antigravity.
+- Tickets: a fourth header line `Reviewed`, the id from `state.mts --snapshot`. Until the ticket is delivered, the gate refuses when the code changed after the review; `review-code` has one reviewer read the fixes.
 - `implement-ticket`: the tier `light` self review reads new files too.
 - `review-code`: no inline fallback. When subagents cannot start, it stops and waits. Only the user waives a review.
 - `review-code`: a `full` ticket that reaches nothing outside itself gets 3 reviewers, any other `full` ticket gets 5.

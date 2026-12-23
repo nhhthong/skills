@@ -94,7 +94,7 @@ claude plugin update dev@nhhthong-skills
 ```bash
 node skills/session-progress/state.mts               # 显示配置、git 状态、epic、工单、未决事项与下一步命令
 node skills/session-progress/state.mts --ticket T-4  # 查看单个工单、对应需求条目及相关约束笔记
-node skills/session-progress/state.mts --can-deliver T-4  # 该工单能否交付？缺少审查或审查后代码有改动时以 1 退出；Claude Code 中有钩子在 git commit 前检查
+node skills/session-progress/state.mts --can-deliver T-4  # 该工单能否交付？缺少审查或审查后代码有改动时以 1 退出
 ```
 
 ## 技能列表
