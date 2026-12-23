@@ -44,7 +44,7 @@ Read [SEQUENCE.md](SEQUENCE.md) only for a sweep or migration, a bug ticket, or 
 
 - **A ticket id.** Read its file (the `--ticket` output names it). A ticket that exists only on the tracker: read it there and write `.work/tickets/tracked/<ID>-<slug>.md` in the template of [TICKET.md](../plan-tickets/TICKET.md), with a `Tracker:` line holding its URL.
 - **Pasted ticket text.** Write it as `.work/tickets/external/<ID>-<slug>.md`, with the id it already has: `Type` (a guess you state), `Requirements: none`, `Blocked by: None`, the acceptance criteria from the text, and `Files:` and `Proof:` once step 1 has found them.
-- **Nothing.** Resume the ticket the state output lists under `In progress`. With none, say so and suggest `/dev:session-progress`. Read its last `Step:` and `## Result`, compare with `git status` and `git diff --stat`, and **run the tests before writing more code**: the file can be one step behind the working tree. Continue from the recorded step instead of redoing finished ones, and trust a recorded claim only once the rerun proof agrees with it. A ticket at `Status: in-review` whose commit exists is closed as `done` once `state.mts --can-close <ID>` prints `yes`; on `NO`, go to step 5.
+- **Nothing.** Resume the ticket the state output lists under `In progress`. With none, say so and suggest `/dev:session-progress`. Read its last `Step:` and `## Result`, compare with `git status` and `git diff --stat`, and **run the tests before writing more code**: the file can be one step behind the working tree. Continue from the recorded step instead of redoing finished ones, and trust a recorded claim only once the rerun proof agrees with it. A ticket at `Status: in-review` whose commit exists is closed as `done` as [DELIVER.md](DELIVER.md) says under "Closing"; on `NO`, go to step 5.
 - **`epic <slug>` or `all`** (only under `empowerment`). Work the ready tickets one after another (the state output's `Ready` list, lowest number first), each through steps 0 to 7. An in-progress ticket is resumed first. Skip a ticket at `Status: waiting`.
 
 Set `Status: in-progress`. Then **restate the goal** in three lines: what the user wants (the outcome, not the method), the problem in the code today, the smallest change you expect. When what you find later rules out the request as written, stop and say so instead of building around it.
@@ -96,18 +96,12 @@ Record the outcome on the `**Review:**` line of the ticket's header. It takes on
 
 ### 6. Deliver and close
 
-**Gate.** Before any commit, push, pull request or printed delivery command, and before setting `Status` to `in-review` or `done`, run
-
-```
-node <skills folder>/session-progress/state.mts --can-deliver <ID>
-```
-
-It must print `yes`. A missing or wrong `Tier` or `Contained` line, as in a ticket from before 2.4.0, is written as step 2 of `dev:test-plan` says. Anything else sends you back to step 5; never edit a header line just to pass. Without Node, compare the `**Tier:**`, `**Contained:**` and `**Review:**` lines with the forms above, and write no `**Reviewed:**` line.
+**Gate.** Read [DELIVER.md](DELIVER.md) and pass its gate before any commit, push, pull request or printed delivery command, and before setting `Status` to `in-review` or `done`. A `NO` sends you back to step 5.
 
 One commit carries the code and the closed ticket file. Before committing, fill the ticket file:
 
 - `## Result`: the goal in one line, what changed; the proof command, the output lines that decide it, and the verdict (`VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`); pre-existing failures; decisions made (`ASK:` lines, `D-n` ids); follow-ups; the review's findings and what became of each; the `Applied:` line and `skip:` lines. Do not write the commit hash: `git log --grep '<ID>'` finds it.
-- `Status`: under `empowerment` with delivery `commit`, `done`. In every other case `in-review`, turned to `done` when the user confirms the commit or merge, or when a later session finds the commit on the branch. Closing that way, run `state.mts --can-close <ID>` in place of the gate: the code has moved on since the commit, so only the recorded review is checked. Never use `--can-close` for work not yet committed.
+- `Status`: under `empowerment` with delivery `commit`, `done`. In every other case `in-review`, turned to `done` when the user confirms the commit or merge, or when a later session finds the commit on the branch. Closing that way follows [DELIVER.md](DELIVER.md), "Closing".
 - An `F-n` line confirmed by this ticket is appended again as `(confirmed)`.
 - In `.work/spec-index.md`, when it has them: the epic's line in `## Epics` gains this ticket's id and a gist of at most ten words; an `Infrastructure` row this ticket built says so.
 
