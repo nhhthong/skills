@@ -4,12 +4,13 @@
 //   node state.mts [work dir] --ticket <ID>    the brief for one ticket: header, blockers, open criteria,
 //                                              its requirement lines and the notes that bind it
 //   node state.mts [work dir] --can-deliver <ID>   the review gate: exits 1 when the ticket's review is missing, did not run,
-//                                                  or the code changed since
+//                                                  or the code changed since. Run before a commit, push or pull request
+//   node state.mts [work dir] --can-close <ID>     the same without the code comparison, for a ticket whose commit exists
 //   node state.mts [work dir] --snapshot       the id of the code as it stands, for the ticket's `**Reviewed:**` line
 //
 // Default work dir: `.work`. Changes no file of the repo (a snapshot adds objects to git's store); exits 1 when the work dir or the ticket is missing.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,18 +79,19 @@ const git = (cwd: string, ...args: string[]): string => {
   }
 };
 
-// The git tree of the code, `.work/` left out: of the working tree (new files included), or of a commit.
-// Undefined outside a git repo. It builds its own index, so the user's staging area is never touched.
-export const codeTree = (root: string, rev?: string): string | undefined => {
+// The git tree of the code as it stands, new files included, `.work/` left out. Undefined outside a git repo.
+// It works on a copy of the index, so what the user has staged is never touched and a force-added file is seen.
+export const codeTree = (root: string): string | undefined => {
+  const index = git(root, 'rev-parse', '--git-path', 'index');
+  if (!index) return undefined;
   const dir = mkdtempSync(join(tmpdir(), 'snapshot-'));
+  const copy = join(dir, 'index');
   const run = (...args: string[]): string =>
-    execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_INDEX_FILE: join(dir, 'index') } }).trim();
+    execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_INDEX_FILE: copy } }).trim();
   try {
-    if (rev) run('read-tree', rev);
-    else {
-      if (git(root, 'rev-parse', '--verify', '-q', 'HEAD')) run('read-tree', 'HEAD');
-      run('add', '-A');
-    }
+    const real = resolve(root, index);
+    if (existsSync(real)) copyFileSync(real, copy);
+    run('add', '-A');
     run('rm', '-r', '-q', '-f', '--cached', '--ignore-unmatch', '--', '.work');
     return run('write-tree');
   } catch {
@@ -99,22 +101,18 @@ export const codeTree = (root: string, rev?: string): string | undefined => {
   }
 };
 
-// A recorded review covers the code it read, not what was edited afterwards. Checked until the ticket is delivered:
-// once a commit holds the ticket file as in-review or done, later work changes the code without touching its review.
-const snapshotProblem = (root: string, file: string, text: string): string | undefined => {
+// A recorded review covers the code it read, not what was edited afterwards.
+const snapshotProblem = (root: string, text: string): string | undefined => {
   const head = text.split(/^## /m)[0];
   const review = header(head, 'Review');
   if (!/^(subagents: |self$)/.test(review)) return undefined;
-  const delivered = /^(in-review|done)$/.test(header(head, 'Status'))
-    && git(root, 'ls-files', file) !== '' && git(root, 'status', '--porcelain', '--', file) === '';
-  if (delivered) return undefined;
   const now = codeTree(root);
   if (!now) return undefined;
   const reviewed = header(head, 'Reviewed');
   if (!/^[0-9a-f]{40,64}$/.test(reviewed)) return 'no **Reviewed:** line with the id `--snapshot` printed for the code the review read: review it again';
   if (reviewed === now) return undefined;
   const again = review === 'self' ? 'read that change yourself and write the new id' : 'have it read as "Fixes after a review" in dev:review-code says; never just replace the id';
-  return `the code changed after the review. See it with \`git diff ${reviewed} ${now}\`, then ${again}`;
+  return `the code changed after the review. See it with \`git diff ${reviewed} ${now}\`, then ${again}. A file that is not part of the work belongs in .gitignore`;
 };
 
 const configText = (root: string, work: string): string =>
@@ -271,9 +269,10 @@ export const brief = (work: string, id: string): string | undefined => {
   return out.join('\n');
 };
 
-// Why the ticket with this id may not be delivered, or undefined when it may.
+// Why the ticket with this id may not be delivered, or undefined when it may. With `closing`, its commit exists:
+// the code has moved on since, so only the recorded review is checked.
 // A review that did not run anywhere stops every delivery, not only its own ticket's.
-export const deliveryProblem = (work: string, id: string | undefined): string | undefined => {
+export const deliveryProblem = (work: string, id: string | undefined, { closing = false } = {}): string | undefined => {
   const dir = join(work, 'tickets');
   const tickets = existsSync(dir) ? readTickets(dir).tickets : [];
   const found = tickets.filter((t) => t.id.toLowerCase() === id?.toLowerCase());
@@ -283,13 +282,15 @@ export const deliveryProblem = (work: string, id: string | undefined): string | 
   if (halted.length) return stopLine(halted);
   const root = dirname(resolve(work));
   const text = readFileSync(found[0].file, 'utf8');
-  return reviewProblem({ text, mode: modeOf(configText(root, work)) }) ?? snapshotProblem(root, resolve(found[0].file), text);
+  return reviewProblem({ text, mode: modeOf(configText(root, work)) }) ?? (closing ? undefined : snapshotProblem(root, text));
 };
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const args = process.argv.slice(2);
   const s = args.indexOf('--snapshot');
   if (s !== -1) args.splice(s, 1);
+  const c = args.indexOf('--can-close');
+  const closeId = c === -1 ? undefined : args.splice(c, 2)[1];
   const g = args.indexOf('--can-deliver');
   const deliverId = g === -1 ? undefined : args.splice(g, 2)[1];
   const i = args.indexOf('--ticket');
@@ -297,7 +298,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const work = args[0] ?? '.work';
   const extra = args.slice(1).concat(args.slice(0, 1).filter((a) => a.startsWith('--')));
   if (extra.length) {
-    console.error(`state: does not understand ${extra.join(' ')}; give one work dir and at most one --ticket <ID> or --can-deliver <ID>`);
+    console.error(`state: does not understand ${extra.join(' ')}; give one work dir and at most one --ticket <ID>, --can-deliver <ID> or --can-close <ID>`);
     process.exit(1);
   }
   if (!existsSync(work)) {
@@ -311,13 +312,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
       process.exit(1);
     }
     console.log(tree);
-  } else if (g !== -1) {
-    const problem = deliveryProblem(work, deliverId);
+  } else if (g !== -1 || c !== -1) {
+    const [verb, id] = c === -1 ? ['can-deliver', deliverId] : ['can-close', closeId];
+    const problem = deliveryProblem(work, id, { closing: c !== -1 });
     if (problem) {
-      console.error(`can-deliver: ${deliverId ?? '(no id given)'}: NO: ${problem}`);
+      console.error(`${verb}: ${id ?? '(no id given)'}: NO: ${problem}`);
       process.exit(1);
     }
-    console.log(`can-deliver: ${deliverId}: yes`);
+    console.log(`${verb}: ${id}: yes`);
   } else if (i !== -1) {
     const text = id ? brief(work, id) : undefined;
     if (!text) {

@@ -94,7 +94,7 @@ Trong Antigravity / Antigravity CLI, gọi kỹ năng bằng `/<tên-kỹ-năng>
 ```bash
 node skills/session-progress/state.mts               # cấu hình, git, epic, ticket, điểm mở, lệnh tiếp theo
 node skills/session-progress/state.mts --ticket T-4  # xem một ticket, các dòng yêu cầu và ghi chú ràng buộc
-node skills/session-progress/state.mts --can-deliver T-4  # ticket đủ điều kiện giao chưa? exit 1 khi thiếu review hoặc code đổi sau review
+node skills/session-progress/state.mts --can-deliver T-4  # ticket đủ điều kiện giao chưa? exit 1 khi thiếu review hoặc code đổi sau review (--can-close bỏ qua so code cho ticket đã commit)
 ```
 
 ## Kỹ năng
