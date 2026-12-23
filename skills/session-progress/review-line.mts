@@ -79,12 +79,8 @@ const subagentProblem = ({ axes, tier, contained }: { axes: string; tier: Tier; 
   return missing.length ? `${missing.join(', ')} did not run: tier ${tier} with **Contained:** ${contained ? 'yes' : 'no'} needs ${needed.join(', ')}` : undefined;
 };
 
-// Why this ticket may not be delivered yet, or undefined when its review is recorded.
-export const reviewProblem = ({ text, mode }: { text: string; mode: Mode | undefined }): string | undefined => {
-  const stopped = notRunReason(text);
-  if (stopped) return `review did not run (${stopped}): the user decides`;
-  if (/^\*\*Type:\*\*\s*spike\b/m.test(text.split(/^## /m)[0])) return undefined;
-
+// What is wrong with the Tier and Contained lines, or undefined when both hold.
+export const planProblem = (text: string): string | undefined => {
   const tierField = field(text, 'Tier');
   if ('problem' in tierField) return `${tierField.problem}. ${WRITE_PLAN}`;
   const tier = tierOf(text);
@@ -94,8 +90,20 @@ export const reviewProblem = ({ text, mode }: { text: string; mode: Mode | undef
   if ('problem' in containedField) return `${containedField.problem}. ${WRITE_PLAN}`;
   const [, answer, reason] = containedField.value.match(/^(yes|no): (.*)$/) ?? [];
   if (!answer || !isEvidence(reason)) return `**Contained:** is ${CONTAINED_FORMS}, found "${containedField.value}"`;
-  const contained = answer === 'yes';
-  if (tier !== 'full' && !contained) return `tier ${tier} needs **Contained:** yes; with no, the tier is full`;
+  return tier !== 'full' && answer === 'no' ? `tier ${tier} needs **Contained:** yes; with no, the tier is full` : undefined;
+};
+
+// Why this ticket may not be delivered yet, or undefined when its review is recorded.
+export const reviewProblem = ({ text, mode }: { text: string; mode: Mode | undefined }): string | undefined => {
+  const stopped = notRunReason(text);
+  if (stopped) return `review did not run (${stopped}): the user decides`;
+  if (/^\*\*Type:\*\*\s*spike\b/m.test(text.split(/^## /m)[0])) return undefined;
+
+  const badPlan = planProblem(text);
+  if (badPlan) return badPlan;
+  const tier = tierOf(text)!;
+  const containedField = field(text, 'Contained');
+  const contained = 'value' in containedField && containedField.value.startsWith('yes: ');
 
   const reviewField = field(text, 'Review');
   if ('problem' in reviewField) return `${reviewField.problem}. Forms: ${REVIEW_FORMS}`;

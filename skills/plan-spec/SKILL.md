@@ -18,7 +18,7 @@ Read this repo's configuration: `docs/agents/issue-tracker.md` and `docs/agents/
 
 2. If the repo has code, explore it to understand the current state, if you haven't already. Use the project's domain vocabulary throughout, and respect any ADRs in the area you're touching. With no code yet, skip this step.
 
-3. Write the spec, then publish it. A spec index goes to `.work/spec-index.md`. A full spec goes to the issue tracker (for a local tracker, `.work/spec.md`). Do not apply any label.
+3. Write the spec, then publish it. A spec index goes to `.work/spec-index.md`. A full spec goes to the issue tracker (for a local tracker, `.work/spec.md`). Do not apply any label. With the spec under `.work/`, run `node <skills folder>/session-progress/state.mts --check spec` (`<skills folder>` is the parent of the folder this file was loaded from) and supply what it lists until it prints `complete`.
 
 4. Report the open points and who owes each answer. Next step: `/dev:plan-tickets`.
 

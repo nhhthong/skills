@@ -1,6 +1,6 @@
 ---
 name: test-plan
-description: Choose the minimum proof a ticket needs before code is written: a command that already exists, one test, or tests per risk. Use at the start of a ticket, when asked what tests a change needs, or when a change might need no test at all.
+description: "Choose the minimum proof a ticket needs before code is written: a command that already exists, one test, or tests per risk. Use at the start of a ticket, when asked what tests a change needs, or when a change might need no test at all."
 ---
 
 # Test Plan

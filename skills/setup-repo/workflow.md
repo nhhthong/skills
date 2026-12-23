@@ -46,6 +46,6 @@ Both modes stop at `Always pause`, and when a review cannot start its subagents:
 
 - **ID**: `D-n` decision, `I-n` issue, `A-n` attempt, `F-n` fix, `N-n` note; the next number is the highest with that prefix plus one.
 - **tags**: the ticket or epic (`T-4`, `epic:login`), requirement codes, and for a note one of `gotcha`, `lesson`, `structure`, `convention`, `glossary`.
-- **text**: decision `<title>: <reason>. Rejected: <options>.` (a replacement starts `supersedes D-n:`); issue `<error message> :: <symptom>`; attempt `for I-n: <tried> -> failed|partial|worked`; fix `for I-n: <change> (unconfirmed|confirmed)`.
+- **text**: decision `<title>: <reason>. Rejected: <options>. By: <user | explore-decide | agent, easy to undo>` (a replacement starts `supersedes D-n:`); issue `<error message> :: <symptom>`; attempt `for I-n: <tried> -> failed|partial|worked`; fix `for I-n: <change> (unconfirmed|confirmed)`.
 - To change an entry, append a line with the same ID: the last line with an ID is its current state.
 - Search with `grep -i <words> .work/notes.md`; mask secrets before writing.

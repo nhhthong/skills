@@ -165,3 +165,11 @@ test('a duplicate number in one epic, and checkboxes in the test plan are not cr
     'number 01 is also used by ' + join(dir, 'sync', '01-T-1-title.md'),
   ]);
 });
+
+test('requirements of a full spec are known, and an index with only epics checks nothing', () => {
+  const { dir, spec } = repo([{ id: 'T-1', nn: '01', req: 'R1.1' }, { id: 'T-2', nn: '02', req: 'R1.2' }]);
+  writeFileSync(spec, '## Epics\n- sync: R1.1 R1.2. cut.\n');
+  assert.deepEqual(checkTickets(dir, { spec }), []);
+  writeFileSync(join(dir, '../spec.md'), '## User Stories\n\nR1.1. As a user, I log in\n');
+  assert.deepEqual(messages(checkTickets(dir, { spec })), ['requirement R1.2 is not in the spec index']);
+});

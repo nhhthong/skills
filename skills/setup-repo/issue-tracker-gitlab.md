@@ -19,6 +19,10 @@ Infer the repo from `git remote -v`; `glab` does this automatically when run ins
 
 Create a GitLab issue.
 
+## Ticket ids
+
+GitLab issue 12 has the id `GL-12` in local ticket files, notes and commit titles: `.work/tickets/tracked/GL-12-<slug>.md`. Pass the bare number to the CLI. The scripts read no file named by a bare number.
+
 ## When a skill says "fetch the relevant ticket"
 
 Run `glab issue view <number> --comments`.

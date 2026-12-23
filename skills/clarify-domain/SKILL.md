@@ -81,4 +81,10 @@ If any of the three is missing, skip the ADR. The project's own documents can ov
 
 Every decision that is settled in the session gets a `D-n` line in `.work/notes.md`, whether or not it also gets an ADR. The full text lives in exactly one place: the ADR if there is one, else the notes line. Everywhere else (spec index, tickets) write only the decision's id and one line.
 
+End the line with who decided, exactly in one of these forms:
+
+- `By: user`: the user chose it or accepted it.
+- `By: explore-decide`: that skill compared the options, and no person was there to choose.
+- `By: agent, easy to undo`: a small choice the agent took alone. Never for a data store, a public API shape, a service boundary, auth or money: those go through `dev:explore-decide` first.
+
 Before recording a decision, `grep -i` the notes and the ADR titles for the same topic. If an earlier decision contradicts the new one, show the user both and let them choose. Never decide that the newer one wins. Record the outcome as a new `D-n` line whose text starts with `supersedes D-<old>:` (the old line's ID); the old line stays as history, and the ADR (if any) gets a status note pointing to the new one.

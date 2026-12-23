@@ -10,7 +10,7 @@ If the user passed an argument, treat it as the target: an epic or a ticket id.
 
 ## Steps
 
-1. **Load the state with one command.** `node <skills folder>/session-progress/state.mts` (`<skills folder>` is the parent of the folder this file was loaded from) prints the config, git, the epics, every ticket's status, the frontier, open points, open issues, the last notes, what looks wrong and the next command. For a ticket target, add `--ticket <ID>`: the ticket's header, open criteria, requirement lines and the notes that bind it. Its output is the report's source; do not re-read the files it summarises.
+1. **Load the state with one command.** `node <skills folder>/session-progress/state.mts` (`<skills folder>` is the parent of the folder this file was loaded from) prints the config, git, the epics, every ticket's status, the frontier, open points, open issues, the last notes, what looks wrong and the next command. For a ticket target, add `--ticket <ID>`: the ticket's header, open criteria, requirement lines and the notes that bind it. `--check <ID>` lists what its finished steps left out. Its output is the report's source; do not re-read the files it summarises.
    - With a real tracker, add its open issues (`gh issue list` or `glab issue list`) for tickets with no local file yet.
    - Without Node: `grep -rEH '^\*\*(Type|Parent|Blocked by|Status|Step):\*\*' .work/tickets`, the `Epics` and `Open points` sections of `.work/spec-index.md`, `git status --short`, `git log -1 --format='%h %s'`, and the last lines of `.work/notes.md`.
 

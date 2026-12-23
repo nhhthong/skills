@@ -16,7 +16,9 @@ const repo = () => {
   git('config', 'user.name', 't');
   mkdirSync(join(root, '.work/tickets/e'), { recursive: true });
   const file = join(root, '.work/tickets/e/01-T-1-a.md');
-  writeFileSync(file, '# T-1: A\n\n**Status:** in-progress\n**Tier:** full\n**Contained:** no: auth\n**Review:**\n**Reviewed:**\n');
+  writeFileSync(file, '# T-1: A\n\n**Status:** in-progress\n**Base:** abc1234\n**Baseline:** green\n**Tier:** full\n**Contained:** no: auth\n**Review:**\n**Reviewed:**\n\n- [x] It works\n\n' +
+    '## Test plan\nSeams: GET /a\nBaseline: `npm test`\n\n| What | Kind | Proof | Expected value comes from |\n|---|---|---|---|\n| a | api | a.test | spec |\n\n' +
+    '## Result\nProof: `npm test` -> pass 1\nAble to fail: red without the guard\nVerdict: VERIFIED\nFindings: 0 act on, 0 fixed, 0 kept\nApplied: test-plan\n');
   writeFileSync(join(root, 'app.js'), '1\n');
   git('add', '-A');
   git('commit', '-qm', 'plan');
@@ -84,4 +86,18 @@ test('gate: a snapshot git cannot take refuses delivery', () => {
   git('init', '-q', 'vendor');
   writeFileSync(join(root, 'app.js'), 'changed\n');
   assert.match(deliveryProblem(work, 'T-1')!, /cannot snapshot/);
+});
+
+test('gate: --branch refuses when the reviewed checkout is not on the delivered branch', () => {
+  const { root, work, git, review } = repo();
+  const run = (...args: string[]) => spawnSync(process.execPath, [STATE, work, ...args], { encoding: 'utf8' });
+  git('branch', 'integ');
+  review();
+  assert.equal(run('--can-deliver', 'T-1').status, 0);
+  assert.match(run('--can-deliver', 'T-1', '--branch', 'integ').stderr, /NO: .* is on .*, not on integ/);
+  assert.equal(run('--snapshot', '--branch', 'integ').status, 1);
+  assert.equal(run('--can-deliver', 'T-1', '--branch').status, 1);
+  git('switch', '-q', 'integ');
+  assert.equal(run('--can-deliver', 'T-1', '--branch', 'integ').status, 0);
+  assert.equal(run('--snapshot', '--branch', 'integ').stdout.trim(), codeTree(root));
 });

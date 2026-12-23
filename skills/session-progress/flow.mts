@@ -1,0 +1,158 @@
+// The flow check: did a ticket, or the spec index, leave behind what each finished step has to leave?
+// It checks that the record is there and in a fixed form. Whether the record is true is the review's job.
+import { templateProblems } from '../plan-tickets/check-tickets.mts';
+import { planProblem, tierOf } from './review-line.mts';
+
+export type Note = { id: string; date: string; kind: string; tags: string; text: string };
+
+// The order `implement-ticket` works in. `Step:` names the one about to be done, so every step before it is finished.
+export const STEPS = ['identify', 'orient', 'fill gaps', 'plan proof', 'build', 'review', 'deliver', 'close'] as const;
+export type Step = (typeof STEPS)[number];
+export type Gap = { step: Step; problem: string };
+
+export const header = (text: string, name: string): string =>
+  text.match(new RegExp(`^\\*\\*${name}:\\*\\*[ \\t]*(.*)$`, 'm'))?.[1].trim() ?? '';
+
+// The body of a `## <name>` section, without its heading.
+export const section = (text: string, name: string): string => {
+  const lines = text.split('\n');
+  const start = lines.findIndex((l) => new RegExp(`^## ${name}\\b`, 'i').test(l));
+  if (start === -1) return '';
+  const end = lines.findIndex((l, i) => i > start && /^## /.test(l));
+  return lines.slice(start + 1, end === -1 ? undefined : end).join('\n').trim();
+};
+
+export const stepOf = (text: string): Step | undefined => {
+  const value = header(text.split(/^## /m)[0], 'Step').replace(/[`*_]/g, '').toLowerCase();
+  return STEPS.find((s) => value === s || value.startsWith(`${s} `));
+};
+
+const LABELS = ['Goal', 'Proof', 'Able to fail', 'Verdict', 'Findings', 'Applied'];
+const isLabel = (line: string, name: string): boolean => new RegExp(`^[\\s*_\`-]*${name}[*_\`\\s]*(?:\\([^)]*\\)[*_\`\\s]*)?:`, 'i').test(line);
+
+// What follows a `<name>:` line of the Result, on that line or, when it stands alone, on the next one. The last such line counts.
+const resultLine = (result: string, name: string): string => {
+  const lines = result.split(/\r?\n/);
+  const at = lines.findLastIndex((l) => isLabel(l, name));
+  if (at === -1) return '';
+  const own = lines[at].slice(lines[at].indexOf(':') + 1).replace(/[*_`]/g, '').trim();
+  if (own) return own;
+  const next = lines.slice(at + 1).find((l) => l.trim()) ?? '';
+  return LABELS.some((n) => isLabel(next, n)) || next.startsWith('#') ? '' : next.trim();
+};
+
+const BY = '`By: user`, `By: explore-decide` or `By: agent, easy to undo`';
+
+// Every decision that binds the ticket says who made it, so one the agent took alone cannot pass for a requirement.
+const decisionProblems = ({ id, epic, notes }: { id: string; epic: string; notes: Note[] }): string[] => {
+  const decisions = notes.filter((n) => n.kind === 'decision');
+  const replaced = new Set(decisions.flatMap((n) => n.text.match(/^supersedes (D-\d+):/)?.[1] ?? []));
+  const unsigned = decisions
+    .filter((n) => !replaced.has(n.id) && n.tags.split(/[,\s]+/).some((t) => t.toLowerCase() === id.toLowerCase() || t === `epic:${epic}`))
+    .filter((n) => !/\bBy: (user|explore-decide|agent, easy to undo)\b/.test(n.text))
+    .map((n) => n.id);
+  return unsigned.length
+    ? [`${unsigned.join(', ')} in .work/notes.md: no word on who decided. Append each line again with ${BY} at its end. A choice that is hard to reverse (a data store, a public API shape, a service boundary, auth, money) goes through dev:explore-decide first`]
+    : [];
+};
+
+const isRow = (line: string): boolean => {
+  const cells = line.trim().split('|').slice(1, -1).map((c) => c.trim());
+  return cells.length >= 4 && cells.every(Boolean) && !cells.every((c) => /^:?-+:?$/.test(c));
+};
+
+const testPlanProblems = (text: string): string[] => {
+  const plan = section(text, 'Test plan');
+  if (tierOf(text) === 'check') return /^\W*(Proof|No test):\s*\S/m.test(plan) ? [] : ['`## Test plan` has no `Proof: <command>` or `No test: <reason>` line'];
+  if (/\bcovered by [A-Za-z][A-Za-z0-9]*-\d+/i.test(plan)) return [];
+  const out = ['Seams', 'Baseline'].filter((n) => !new RegExp(`^\\W*${n}\\W*:\\W*\\S`, 'm').test(plan)).map((n) => `\`## Test plan\` has no \`${n}:\` line`);
+  // The first full row of the table is its heading.
+  if (plan.split(/\r?\n/).filter(isRow).length < 2) out.push('`## Test plan` has no table row that names what is proven, its kind, its proof and where the expected value comes from');
+  return out;
+};
+
+const buildProblems = (text: string, result: string): string[] => {
+  const head = text.split(/^## /m)[0];
+  const out: string[] = [];
+  if (!/^`?[0-9a-f]{7,40}\b/.test(header(head, 'Base'))) out.push('**Base:** is not a commit id (`git rev-parse --short HEAD` before the first change)');
+  if (tierOf(text) !== 'check' && !header(head, 'Baseline')) out.push('**Baseline:** is empty: write `green`, `red: <failing checks>` or `none: no code at Base`');
+  const open = (head.match(/^\s*- \[ \].*$/gm) ?? []).map((l) => l.trim().slice(6));
+  if (open.length) out.push(`acceptance criteria not ticked (${open.length}): ${open.map((c) => `"${c.slice(0, 60)}"`).join(', ')}. Meet and prove each, then tick it`);
+  if (!resultLine(result, 'Proof')) out.push('`## Result` has no `Proof: <command> -> <the output that decides it>` line');
+  if (tierOf(text) !== 'check' && !resultLine(result, 'Able to fail')) out.push('`## Result` has no `Able to fail: <how the proof was seen red>` line (PROOF.md of dev:test-plan)');
+  return out;
+};
+
+const findingProblems = (text: string, result: string): string[] => {
+  if (!header(text.split(/^## /m)[0], 'Review').startsWith('subagents: ')) return [];
+  const [, act, fixed, kept] = (resultLine(result, 'Findings').match(/(\d+) act on, (\d+) fixed, (\d+) kept/i) ?? []).map(Number);
+  if (act === undefined) return ['`## Result` has no `Findings: <n> act on, <n> fixed, <n> kept` line'];
+  const out: string[] = [];
+  if (fixed + kept !== act) out.push(`Findings: ${act} act on, but ${fixed} fixed and ${kept} kept: fix the others, or keep each with its reason`);
+  const reasons = result.split(/\r?\n/).filter((l) => /^\s*[-*] \**Kept\**:\**\s*\S/i.test(l)).length;
+  if (reasons < kept) out.push(`Findings: ${kept} kept, but ${reasons} \`- Kept: <finding>: <reason>\` lines`);
+  return out;
+};
+
+const verdictProblems = (result: string): string[] => {
+  const verdict = resultLine(result, 'Verdict');
+  const out: string[] = [];
+  if (!/^VERIFIED\b/.test(verdict)) out.push(verdict ? `the verdict is "${verdict.slice(0, 80)}": only VERIFIED is delivered` : '`## Result` has no `Verdict: VERIFIED` line');
+  if (!resultLine(result, 'Applied')) out.push('`## Result` has no `Applied: <leaf reads and skills called>` line');
+  return out;
+};
+
+/** What the steps before `upTo` should have left in the ticket and have not. The review lines themselves belong to `reviewProblem`. */
+export const flowGaps = ({ text, id, epic, notes, upTo }: { text: string; id: string; epic: string; notes: Note[]; upTo: Step }): Gap[] => {
+  if (/^\*\*Type:\*\*\s*spike\b/m.test(text.split(/^## /m)[0])) return [];
+  const at = text.search(/^## Result\b/m);
+  // To the end of the file: review reports under the Result bring headings of their own.
+  const result = at === -1 ? '' : text.slice(at).replace(/^.*\n?/, '');
+  const plan = planProblem(text);
+  const left: Partial<Record<Step, string[]>> = {
+    identify: templateProblems(text),
+    'fill gaps': decisionProblems({ id, epic, notes }),
+    'plan proof': plan ? [plan] : testPlanProblems(text),
+    build: buildProblems(text, result),
+    review: findingProblems(text, result),
+    deliver: verdictProblems(result),
+  };
+  return STEPS.slice(0, STEPS.indexOf(upTo)).flatMap((step) => (left[step] ?? []).map((problem) => ({ step, problem })));
+};
+
+type Row = { code: string; status: string };
+
+// The codes a text names, with ranges ("R1.1-R1.4") spelled out.
+const codesIn = (text: string): Set<string> => {
+  const out = new Set(text.match(/\bR\d+\.\d+\b/g) ?? []);
+  for (const [, group, from, group2, to] of text.matchAll(/\bR(\d+)\.(\d+)\s*(?:-|–|to|\.\.)\s*(?:R(\d+)\.)?(\d+)\b/g))
+    if (group2 === undefined || group2 === group) for (let n = Number(from); n <= Number(to); n++) out.add(`R${group}.${n}`);
+  return out;
+};
+
+/** What is missing from the spec: `index` is spec-index.md, `rows` every requirement it or a full spec lists. */
+export const specGaps = ({ index, rows, notes }: { index: string; rows: Row[]; notes: Note[] }): string[] => {
+  const out: string[] = [];
+  // With only epics here, the full spec and its codes are on the tracker.
+  if (!rows.length && !section(index, 'Epics')) out.push('no requirement has a code: one line per requirement, as dev:plan-spec says');
+  for (const code of new Set(rows.map((r) => r.code).filter((c, i, all) => all.indexOf(c) !== i))) out.push(`${code} is listed twice: every requirement has its own code`);
+  const points = section(index, 'Open points').split('\n').filter((l) => /\bO-\d+\b/.test(l));
+  const inIndex = new Set(section(index, 'Requirements').match(/\b[RM]\d+(?:\.\d+)?\b/g) ?? []);
+  for (const { code, status } of rows) {
+    const mark = status.match(/✅|⚠️|❌/)?.[0];
+    if (!mark) out.push(`${code} has no status: ✅ decided, ⚠️ open or ❌ blocked`);
+    if ((mark !== '⚠️' && mark !== '❌') || !inIndex.has(code)) continue;
+    const point = status.match(/\bO-\d+\b/)?.[0];
+    if (!point) out.push(`${code} is ${mark} but names no open point (O-n)`);
+    else if (!points.some((l) => new RegExp(`\\b${point}\\b`).test(l))) out.push(`${code} waits on ${point}, which is not under \`## Open points\``);
+  }
+  for (const l of points) if (!l.includes('✅') && !/\bowed by\s+(?!<)\S/i.test(l)) out.push(`${l.match(/\bO-\d+\b/)![0]} does not say who owes the answer ("Owed by <who>")`);
+  const epics = section(index, 'Epics');
+  if (epics) {
+    const cut = codesIn(epics);
+    for (const { code } of rows) if (/^R\d+\.\d+$/.test(code) && !cut.has(code)) out.push(`${code} belongs to no epic under \`## Epics\``);
+  }
+  for (const id of new Set(section(index, 'Decisions').match(/^\s*[-*]\s*D-\d+/gm)?.map((m) => m.replace(/^\s*[-*]\s*/, '')) ?? []))
+    if (!notes.some((n) => n.id === id)) out.push(`${id} is listed as a decision but has no line in .work/notes.md`);
+  return out;
+};

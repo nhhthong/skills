@@ -17,7 +17,7 @@ Before Phase 1, normalize the error message (drop absolute paths, line numbers, 
 
 This skill has you show commands, outputs and captured artifacts. **Redact every secret first**: write `<REDACTED>` in its place. Build loops against env vars, so the credential stays in the environment rather than in what you show. Captured artifacts carry auth headers: quote only the lines that carry the signal.
 
-If the redacted output is not enough to diagnose the bug, say so and ask the user (under `Mode: empowerment`, write the gap as an `OPEN:` line in `## Result`, mark the ticket blocked and take the next ready ticket).
+If the redacted output is not enough to diagnose the bug, say so and ask the user (under `Mode: empowerment`, write the gap as an `OPEN:` line in `## Result`, set the ticket to `Status: waiting` and take the next ready ticket).
 
 ## Phase 1: Build a feedback loop
 

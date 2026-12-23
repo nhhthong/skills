@@ -29,6 +29,14 @@ function frontmatter(text: string): Record<string, string> {
   return fields;
 }
 
+// A strict YAML parser drops a skill whose plain value holds ": " or " #", or opens with a YAML sign.
+// `npx skills add` then leaves that skill out without a word, so such a value must be in double quotes.
+const yamlProblem = (value: string): string | undefined => {
+  if (/^"/.test(value)) return /^"(?:[^"\\]|\\["\\/nt])*"$/.test(value) ? undefined : 'has a broken double-quoted value';
+  if (/^\[.*\]$/.test(value)) return undefined;
+  return /:(\s|$)|\s#|^[[\]{},&*!|>'%@`#]|^[-?]\s/.test(value) ? 'must be in double quotes to be valid YAML' : undefined;
+};
+
 const names = readdirSync(SKILLS, { withFileTypes: true })
   .filter((d) => d.isDirectory())
   .map((d) => d.name)
@@ -40,6 +48,11 @@ const typed = new Map<string, boolean>();
 for (const name of names) {
   const skillPath = `skills/${name}/SKILL.md`;
   if (!existsSync(join(ROOT, skillPath))) { fail(`${skillPath}: missing`); continue; }
+  const raw = /^---\n([\s\S]*?)\n---/.exec(read(skillPath))?.[1] ?? '';
+  for (const [, key, value] of raw.matchAll(/^\s*([a-z-]+):[ \t]+(.+)$/gm)) {
+    const problem = yamlProblem(value.trim());
+    if (problem) fail(`${skillPath}: ${key} ${problem}`);
+  }
   const fm = frontmatter(read(skillPath));
   if (fm.name !== name) fail(`${skillPath}: name is "${fm.name}", folder is "${name}"`);
   const description = fm.description ?? '';

@@ -14,7 +14,7 @@ Stop at a safe point first: finish or back out of the step in progress, and star
 - **First action on resume**: one concrete command or step.
 - **Gotchas**: what cost this session time.
 
-Skills do not commit. When the tree holds uncommitted work, print the `git add` and `git commit -m "wip: <what>"` commands for the user instead of running them.
+When the tree holds uncommitted work, commit it as `wip: <what>` the way `Mode` in `workflow.md` says: under `micromanagement` (or no `Mode` line), print the `git add` and `git commit` commands for the user; under `empowerment`, run them yourself (never a force-push).
 
 Include a "suggested skills" section in the document, naming the skills the next session needs by their full name: an agent skill as `dev:<name>` (for example `dev:debug-diagnose`), a skill only the user can type as `/dev:<name>` (for example `/dev:implement-ticket`).
 
