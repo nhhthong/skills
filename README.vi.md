@@ -6,7 +6,7 @@
 
 [![Antigravity plugin](https://img.shields.io/badge/Antigravity-plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google/docs/build-plugins/)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=anthropic&logoColor=white)](https://code.claude.com/docs/en/plugins)
-[![Version](https://img.shields.io/badge/version-2.4.0-2F5BFF)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.5.0-2F5BFF)](CHANGELOG.md)
 [![Skills](https://img.shields.io/badge/skills-37-6A3DF0)](#kỹ-năng)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A522.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 
@@ -94,7 +94,7 @@ Trong Antigravity / Antigravity CLI, gọi kỹ năng bằng `/<tên-kỹ-năng>
 ```bash
 node skills/session-progress/state.mts               # cấu hình, git, epic, ticket, điểm mở, lệnh tiếp theo
 node skills/session-progress/state.mts --ticket T-4  # xem một ticket, các dòng yêu cầu và ghi chú ràng buộc
-node skills/session-progress/state.mts --can-deliver T-4  # ticket đủ điều kiện giao chưa? exit 1 khi thiếu review hoặc code đổi sau khi tự review hoặc subagent review (--can-close bỏ qua so code cho ticket đã commit)
+node skills/session-progress/state.mts --can-deliver T-4  # ticket đủ điều kiện giao chưa? exit 1 khi thiếu review, code đổi sau khi tự review hoặc subagent review, hoặc lệnh Proof chạy lại bị lỗi (--can-close bỏ qua so code cho ticket đã commit)
 ```
 
 ## Kỹ năng

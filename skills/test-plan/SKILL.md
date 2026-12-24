@@ -35,7 +35,7 @@ The question that picks the amount: *would a mistake show itself the moment some
    **Contained:** yes: <file:line of each caller, or the search that found none>
    ```
 
-   or `**Contained:** no: <what it reaches>`. A severe ticket is always `no: severe, <why>`. The value decides whether `review-code` runs its Impact axis. When an answer changes later, replace the line; never annotate it or add a second one. With no ticket file, put the two lines at the top of the plan.
+   or `**Contained:** no: <what it reaches>`. A severe ticket is always `no: severe, <why>`. The value decides whether `review-code` runs its Impact axis. `implement-ticket` answers the questions again on the finished diff. When an answer changes, replace the line; never annotate it or add a second one. With no ticket file, put the two lines at the top of the plan.
 
    A ticket that only scaffolds a new project (toolchain, start and test commands) is `light`: one smoke test, as [LEVELS.md](LEVELS.md) describes under `smoke`. The proof command must exist when the ticket is worked, or be created by it; a `Proof:` that names a later ticket's command is a planning error, reported as `implement-ticket` step 4 says.
 

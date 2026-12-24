@@ -6,7 +6,7 @@
 
 [![Antigravity plugin](https://img.shields.io/badge/Antigravity-plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google/docs/build-plugins/)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=anthropic&logoColor=white)](https://code.claude.com/docs/en/plugins)
-[![Version](https://img.shields.io/badge/version-2.4.0-2F5BFF)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.5.0-2F5BFF)](CHANGELOG.md)
 [![Skills](https://img.shields.io/badge/skills-37-6A3DF0)](#技能列表)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A522.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 
@@ -94,7 +94,7 @@ claude plugin update dev@nhhthong-skills
 ```bash
 node skills/session-progress/state.mts               # 显示配置、git 状态、epic、工单、未决事项与下一步命令
 node skills/session-progress/state.mts --ticket T-4  # 查看单个工单、对应需求条目及相关约束笔记
-node skills/session-progress/state.mts --can-deliver T-4  # 该工单能否交付？缺少审查或自审、子代理审查后代码有改动时以 1 退出（已提交的工单用 --can-close，不比较代码）
+node skills/session-progress/state.mts --can-deliver T-4  # 该工单能否交付？缺少审查、自审或子代理审查后代码有改动、或重新运行 Proof 命令失败时以 1 退出（已提交的工单用 --can-close，不比较代码）
 ```
 
 ## 技能列表

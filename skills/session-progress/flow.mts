@@ -27,18 +27,30 @@ export const stepOf = (text: string): Step | undefined => {
   return STEPS.find((s) => value === s || value.startsWith(`${s} `));
 };
 
-const LABELS = ['Goal', 'Proof', 'Able to fail', 'Verdict', 'Findings', 'Applied'];
+const LABELS = ['Goal', 'Proof', 'Able to fail', 'Tier recheck', 'Verdict', 'Findings', 'Applied'];
 const isLabel = (line: string, name: string): boolean => new RegExp(`^[\\s*_\`-]*${name}[*_\`\\s]*(?:\\([^)]*\\)[*_\`\\s]*)?:`, 'i').test(line);
 
 // What follows a `<name>:` line of the Result, on that line or, when it stands alone, on the next one. The last such line counts.
-const resultLine = (result: string, name: string): string => {
+const rawResultLine = (result: string, name: string): string => {
   const lines = result.split(/\r?\n/);
   const at = lines.findLastIndex((l) => isLabel(l, name));
   if (at === -1) return '';
-  const own = lines[at].slice(lines[at].indexOf(':') + 1).replace(/[*_`]/g, '').trim();
+  const own = lines[at].slice(lines[at].indexOf(':') + 1).replace(/^[\s*_]+/, '').trim();
   if (own) return own;
   const next = lines.slice(at + 1).find((l) => l.trim()) ?? '';
-  return LABELS.some((n) => isLabel(next, n)) || next.startsWith('#') ? '' : next.trim();
+  return LABELS.some((n) => isLabel(next, n)) || next.startsWith('#') ? '' : next.replace(/^\s*(?:[-*]\s+)?/, '').trim();
+};
+const resultLine = (result: string, name: string): string => rawResultLine(result, name).replace(/[*_`]/g, '').trim();
+
+export const PROOF_FORMS = '`Proof: `<command>` -> <the output that decides it>`, the command alone in backticks and red when the work is wrong, or `Proof: by hand: <what you did and saw>` when no command can show it';
+
+/** The proof of the `## Result` itself, never one quoted in a report below it: the command the gate reruns, or what was done by hand. */
+export const proofOf = (text: string): { command: string } | { byHand: string } | undefined => {
+  const line = rawResultLine(section(text, 'Result'), 'Proof');
+  const command = line.match(/^(`+)(.+?)\1(?!`)/)?.[2].trim();
+  if (command) return { command };
+  const byHand = line.match(/^by hand:\s*(.*[\p{L}\p{N}].*)$/iu)?.[1];
+  return byHand ? { byHand } : undefined;
 };
 
 const BY = '`By: user`, `By: explore-decide` or `By: agent, easy to undo`';
@@ -78,9 +90,19 @@ const buildProblems = (text: string, result: string): string[] => {
   if (tierOf(text) !== 'check' && !header(head, 'Baseline')) out.push('**Baseline:** is empty: write `green`, `red: <failing checks>` or `none: no code at Base`');
   const open = (head.match(/^\s*- \[ \].*$/gm) ?? []).map((l) => l.trim().slice(6));
   if (open.length) out.push(`acceptance criteria not ticked (${open.length}): ${open.map((c) => `"${c.slice(0, 60)}"`).join(', ')}. Meet and prove each, then tick it`);
-  if (!resultLine(result, 'Proof')) out.push('`## Result` has no `Proof: <command> -> <the output that decides it>` line');
+  if (!resultLine(result, 'Proof')) out.push(`\`## Result\` has no \`Proof:\` line: ${PROOF_FORMS}`);
+  else if (!proofOf(text)) out.push(`the \`Proof:\` line of \`## Result\` cannot be rerun: write ${PROOF_FORMS}`);
   if (tierOf(text) !== 'check' && !resultLine(result, 'Able to fail')) out.push('`## Result` has no `Able to fail: <how the proof was seen red>` line (PROOF.md of dev:test-plan)');
   return out;
+};
+
+// The tier was picked before the code existed. A `full` ticket has nothing to be raised to.
+const recheckProblems = (text: string, result: string): string[] => {
+  const tier = tierOf(text);
+  if (!tier || tier === 'full') return [];
+  const [, holds, why] = resultLine(result, 'Tier recheck').match(/^(check|light|full) holds:\s*(.*)$/i) ?? [];
+  if (holds?.toLowerCase() === tier && /[\p{L}\p{N}]/u.test(why.replace(/<[^<>]*>/g, ''))) return [];
+  return [`\`## Result\` has no \`Tier recheck: ${tier} holds: <what the diff touches>\` line: answer the questions of step 2 of dev:test-plan again on the real diff`];
 };
 
 const findingProblems = (text: string, result: string): string[] => {
@@ -114,7 +136,7 @@ export const flowGaps = ({ text, id, epic, notes, upTo }: { text: string; id: st
     'fill gaps': decisionProblems({ id, epic, notes }),
     'plan proof': plan ? [plan] : testPlanProblems(text),
     build: buildProblems(text, result),
-    review: findingProblems(text, result),
+    review: [...recheckProblems(text, result), ...findingProblems(text, result)],
     deliver: verdictProblems(result),
   };
   return STEPS.slice(0, STEPS.indexOf(upTo)).flatMap((step) => (left[step] ?? []).map((problem) => ({ step, problem })));

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkTickets } from '../skills/plan-tickets/check-tickets.mts';
-import { flowGaps, specGaps, stepOf, type Step } from '../skills/session-progress/flow.mts';
+import { flowGaps, proofOf, specGaps, stepOf, type Step } from '../skills/session-progress/flow.mts';
 import { readNotes, readRequirements } from '../skills/session-progress/state.mts';
 
 const STATE = join(import.meta.dirname, '../skills/session-progress/state.mts');
@@ -41,7 +41,7 @@ Baseline: \`npm test\`
 
 ## Result
 Goal: buy.
-Proof: \`npm test\` -> pass 7
+Proof: \`node -e 0\` -> pass 7
 Able to fail (each on a broken copy): no stock condition
 **Verdict:** VERIFIED
 Findings: 2 act on, 1 fixed, 1 kept. Lenses: Timing.
@@ -76,13 +76,22 @@ test('flow: each record left out is named with its step', () => {
   only(FULL.replace('**Baseline:** none: no code at Base', '**Baseline:**'), /\*\*Baseline:\*\* is empty/);
   only(FULL.replace('| buying | api | buy.test | literals |\n', ''), /^\[plan proof\] .*no table row/);
   only(FULL.replace('Able to fail (each on a broken copy): no stock condition\n', ''), /Able to fail/);
-  only(FULL.replace('Proof: `npm test` -> pass 7', 'Proof:'), /no `Proof:/);
+  only(FULL.replace('Proof: `node -e 0` -> pass 7', 'Proof:'), /no `Proof:/);
+  only(FULL.replace('Proof: `node -e 0` -> pass 7', 'Proof: all tests pass'), /^\[build\] .*cannot be rerun/);
   only(FULL.replace('**Tier:** full\n', ''), /^\[plan proof\] no \*\*Tier/);
   assert.equal(gaps(FULL.replace(/## Result[\s\S]*/, '## Result\n')).length, 5);
 });
 
 test('flow: a label alone on its line is read from the next one', () => {
-  assert.deepEqual(gaps(FULL.replace('Proof: `npm test` -> pass 7', 'Proof:\n\n- `npm test` -> pass 7')), []);
+  assert.deepEqual(gaps(FULL.replace('Proof: `node -e 0` -> pass 7', 'Proof:\n\n- `node -e 0` -> pass 7')), []);
+});
+
+test('flow: the proof to rerun is the one of the Result, a command in backticks or a proof by hand', () => {
+  const proof = (line: string) => proofOf(`## Result\n${line}\n\n## Standards\nProof: \`rm -rf x\`\n`);
+  assert.deepEqual(proof('Proof: `npm test` -> `58 passed`; `b.cjs` -> ok'), { command: 'npm test' });
+  assert.deepEqual(proof('- **Proof:** ``echo `date` `` -> today'), { command: 'echo `date`' });
+  assert.deepEqual(proof('Proof: by hand: opened the page, the title reads Orders'), { byHand: 'opened the page, the title reads Orders' });
+  for (const line of ['Proof: by hand:', 'Proof: npm test -> ok', 'Proof: the suite, `npm test`', '']) assert.equal(proof(line), undefined, line);
 });
 
 test('flow: only the steps before the current one are asked for', () => {
@@ -96,9 +105,12 @@ test('flow: only the steps before the current one are asked for', () => {
 
 test('flow: tier check and a spike need less', () => {
   const check = FULL.replace('**Tier:** full', '**Tier:** check').replace('no: severe, stock', 'yes: rg finds no caller').replace(/\*\*Review:.*/, '**Review:** none')
-    .replace(/^\*\*Baseline.*\n/m, '').replace(/## Test plan[\s\S]*/, '## Test plan\n\nProof: `npm run build` exits 0\n\n## Result\nProof: `npm run build` -> exit 0\nVerdict: VERIFIED\nApplied: test-plan\n');
+    .replace(/^\*\*Baseline.*\n/m, '').replace(/## Test plan[\s\S]*/, '## Test plan\n\nProof: `npm run build` exits 0\n\n## Result\nProof: `npm run build` -> exit 0\nTier recheck: check holds: one label in a.ts\nVerdict: VERIFIED\nApplied: test-plan\n');
   assert.deepEqual(gaps(check), []);
   only(check.replace('Proof: `npm run build` exits 0\n', ''), /^\[plan proof\] .*No test/);
+  only(check.replace(/^Tier recheck.*\n/m, ''), /^\[review\] .*`Tier recheck: check holds:/);
+  only(check.replace('check holds: one label in a.ts', 'check holds: <what the diff touches>'), /Tier recheck/);
+  only(check.replace('check holds: one', 'light holds: one'), /Tier recheck/);
   assert.deepEqual(gaps('# T-1: x\n\n**Type:** spike\n'), []);
 });
 
