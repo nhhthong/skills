@@ -4,12 +4,12 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkTickets } from '../skills/plan-tickets/check-tickets.mts';
-import { flowGaps, proofOf, specGaps, stepOf, type Step } from '../skills/session-progress/flow.mts';
-import { readNotes, readRequirements } from '../skills/session-progress/state.mts';
+import { checkTickets } from '../skills/plan-tickets/scripts/check-tickets.mts';
+import { flowGaps, proofOf, specGaps, stepOf, type Step } from '../skills/session-progress/scripts/flow.mts';
+import { readNotes, readRequirements } from '../skills/session-progress/scripts/state.mts';
 
-const STATE = join(import.meta.dirname, '../skills/session-progress/state.mts');
-const TEMPLATE = readFileSync(join(import.meta.dirname, '../skills/plan-tickets/TICKET.md'), 'utf8').match(/```markdown\n([\s\S]*?)```/)![1];
+const STATE = join(import.meta.dirname, '../skills/session-progress/scripts/state.mts');
+const TEMPLATE = readFileSync(join(import.meta.dirname, '../skills/plan-tickets/references/ticket-template.md'), 'utf8').match(/```markdown\n([\s\S]*?)```/)![1];
 
 const FULL = `# T-1: Buy a product
 
@@ -116,7 +116,7 @@ test('flow: tier check and a spike need less', () => {
 
 test('flow: a decision says who made it; the last line and a replacement count', () => {
   const bare = 'D-1 | 2026-01-01 | decision | R1.1, T-1 | Store: small. Rejected: files.\n';
-  only(FULL, /^\[fill gaps\] D-1 in .*dev:explore-decide/, bare);
+  only(FULL, /^\[fill gaps\] D-1 in .*explore-decide/, bare);
   only(FULL, /D-1 in/, bare.replace('files.', 'files. By: agent'));
   only(FULL, /D-1, D-3 in/, `${bare}D-3 | 2026-01-01 | decision | epic:shop | b: c. Rejected: d.\n`);
   assert.deepEqual(gaps(FULL, 'close', `${bare}D-1 | 2026-01-02 | decision | T-1 | Store: small. Rejected: files. By: user\n`), []);
@@ -175,6 +175,8 @@ test('spec: codes, statuses, open points, epics and decisions', () => {
 test('command: --check exits 1 with the list, 0 when complete, and the delivery gate asks for every step', () => {
   const work = join(mkdtempSync(join(tmpdir(), 'flow-')), '.work');
   mkdirSync(join(work, 'tickets/shop'), { recursive: true });
+  mkdirSync(join(work, 'reviews'), { recursive: true });
+  writeFileSync(join(work, 'reviews/T-1.md'), '# Review T-1\n');
   const file = join(work, 'tickets/shop/01-T-1-buy.md');
   writeFileSync(join(work, 'notes.md'), NOTES);
   const run = (...args: string[]) => spawnSync(process.execPath, [STATE, work, ...args], { encoding: 'utf8' });

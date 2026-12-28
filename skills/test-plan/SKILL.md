@@ -1,77 +1,52 @@
 ---
 name: test-plan
 description: "Choose the minimum proof a ticket needs before code is written: a command that already exists, one test, or tests per risk. Use at the start of a ticket, when asked what tests a change needs, or when a change might need no test at all."
+metadata:
+  credits:
+    source: "pstack (Lauren Tan, MIT): principle-prove-it-works, blast-radius, create-formal-verification-skill"
 ---
 
 # Test Plan
 
-A ticket needs the **proof** that fits its risk, and no more. Proof is a command that goes red when the work is wrong: a build, a lint rule, a smoke check, or a test.
-
-The question that picks the amount: *would a mistake show itself the moment someone looks, and would reverting the commit undo it?* Then a command that already exists is enough. A mistake that can sit silent and cost something later earns a test. What counts as proof, and how sure a claim is, is defined once in [PROOF.md](PROOF.md).
+A ticket needs the **proof** that fits its risk, and no more: a command that goes red when the work is wrong (build, lint, smoke check, or test). Proof levels, "able to fail", and verdicts are defined in [references/proof.md](references/proof.md).
 
 ## Steps
 
-1. **Read the ground.** Read the ticket (acceptance criteria, `Requirements`, its `Files:` and `Proof:` lines). Find the repo's test setup: commands in manifests, CI config and `.claude/rules/`, and two neighbouring test files for the local style. A project skill named `verify-<app>` (made by `/dev:setup-verify`) is a proof too: it drives the running app, for tickets that change what a user sees or does. Done when you can name the repo's test command and a test file to imitate, or say that none exists.
-
+1. **Read the ground.** Read the ticket (acceptance criteria, `Requirements`, `Files:`, `Proof:`). Check repo rules, CI config, manifests, and two neighbouring test files for local test commands and style. A project `verify-<app>` skill (from `setup-verify`) also counts as proof for user-facing changes.
 2. **Pick the tier.** Answer three questions about the ticket:
-   - **Seen**: does a mistake show the moment someone looks (a colour, a layout, a label, a config value that fails the build)?
-   - **Undone by code alone**: does reverting the commit put everything back, with nothing stored, sent, migrated or charged?
-   - **Contained**: does it leave every trust boundary, shared record and other ticket's behaviour as it was? A yes here needs proof level 2 from [PROOF.md](PROOF.md): the `file:line` of each caller of what changed, or a search for callers that returns none. A yes you cannot point to is a no.
+   - **Seen**: does a mistake show the moment someone looks (colour, layout, label, build-failing config)?
+   - **Undone by code alone**: does reverting the commit restore everything, with nothing stored, sent, migrated or charged?
+   - **Contained**: does it leave every trust boundary, shared record and other ticket's behaviour untouched? Requires proof level 2 from [references/proof.md](references/proof.md) (`file:line` of each caller, or an empty caller search).
 
    | Answers | Tier | Proof |
    |---|---|---|
-   | Three yes, and a command that already exists goes red when the work is wrong | `check` | That command. Write no test |
-   | Three yes, and one behaviour is worth keeping | `light` | One test for that behaviour |
-   | Any no | `full` | Tests per risk (step 3) |
+   | Three yes, no branching/calculation/input checks, and an existing command goes red on error | `check` | That command; write no test (add `No test: <reason>` if docs/rename/config) |
+   | Three yes, and code branches, calculates, checks input, scaffolds a project, or holds a behaviour worth keeping | `light` | One test (or one `smoke` test for scaffold) |
+   | Any no, or ticket is **severe** (corrupts shared data, grants unwanted access, or destroys data: money, auth, deletes, concurrent writes) | `full` | Tests per risk (step 3); severe tests must be seen failing first (`test-tdd`) |
 
-   A ticket whose code branches, calculates or checks input holds a behaviour worth keeping: `light` at least, never `check`, however small or throwaway the project.
-
-   A ticket can need no test at all (a rename, documentation, dependency-free config). Write the two header lines below with tier `check`, put `No test: <reason>` under `## Test plan`, and stop. The three answers must still be yes: with any no, it is not this case. Its verdict is the closest command that runs, such as the build.
-
-   **Record the answer in the ticket's header**, not in the plan, each on one line and exactly in this form, because the review gate reads them:
-
+   Record the two header lines in the ticket header (or top of the plan when there is no ticket file):
    ```
    **Tier:** <check | light | full>
-   **Contained:** yes: <file:line of each caller, or the search that found none>
+   **Contained:** <yes: file:line or empty caller search | no: what it reaches | no: severe, why>
    ```
-
-   or `**Contained:** no: <what it reaches>`. A severe ticket is always `no: severe, <why>`. The value decides whether `review-code` runs its Impact axis. `implement-ticket` answers the questions again on the finished diff. When an answer changes, replace the line; never annotate it or add a second one. With no ticket file, put the two lines at the top of the plan.
-
-   A ticket that only scaffolds a new project (toolchain, start and test commands) is `light`: one smoke test, as [LEVELS.md](LEVELS.md) describes under `smoke`. The proof command must exist when the ticket is worked, or be created by it; a `Proof:` that names a later ticket's command is a planning error, reported as `implement-ticket` step 4 says.
-
-   A ticket is **severe** when a bug in it would corrupt shared data, grant access it should not, or destroy something. Money, auth, deletes and two writers on one record are the usual shapes. Severe tickets are always `full`, and each test must be seen failing before it passes (the `test-tdd` loop does this: test first).
-
-3. **For `full`, choose kinds by risk.** Run through the questions in [LEVELS.md](LEVELS.md) under "Choosing", against what step 1 found in the code and the spec. Each yes is a kind of test. Read only the sections of LEVELS.md for the kinds you chose. A kind with no trigger in the code or spec is left out silently; a kind whose trigger exists but is not needed goes in `Not applicable` with the reason.
-
-4. **Keep the architecture rules proven.** When the project states a rule that breaks silently if misconfigured (a lint rule that blocks one service from importing another, a service reading only its own schema), the ticket that sets it up includes a check that the rule fires: a deliberate violation must fail. This holds even in the first phase.
-
-5. **Take expected values from outside the code.** A number from the spec, a worked example, a literal. A test that recomputes the expected value with the code's own logic passes by construction. When the spec gives no source for a value, the value is an open point: call the Skill tool with "dev:explore-decide" or ask the user, and write no test for it yet. A performance, load or stress test needs a number from the spec; with none, write no test and say what is missing. With one, the measurement follows `dev:test-benchmark`.
-
-6. **Respect what the repo has.** Use the framework, naming and layout the repo already uses. A ticket small enough to be proven by another ticket's test may declare `covered by <ID>` as its proof instead of adding its own; it keeps its own `**Tier:**` line. No new test beats a bad one: when the only test you could write would mostly check mocks, depend on timing, or need heavy setup for a small change, use the closest command that runs the real code instead (a script, a curl, a CLI call) and say why in the plan.
-
-7. **Mutation testing.** Propose it only for a severe module that is already stable, and ask first. Never add it silently.
-
-8. **Check the plan yourself, then go on.** No approval is asked: these checks stand in for it. Before writing a line of code, confirm:
-   - every acceptance criterion names the row or the command that proves it, and the ticket's `Proof:` line is one of them;
-   - every expected value names its source (rule 5), and a value with no source is an open point, not a guess;
-   - each yes in step 2 has its evidence: a `Contained` yes cites `file:line` or an empty caller search;
-   - every kind chosen in step 3 points to the code or spec line that triggered it.
-
-   Fix what fails yourself. Ask the user only when a criterion is ambiguous or two plans fit equally well; under `Mode: empowerment`, pick the plan you recommend and write an `ASK:` line. Put the plan in the ticket file under `## Test plan` (for a tracker ticket, in its local working file) and show it; the user may stop you. Done when the plan is written and every check holds.
+   The proof command must exist when the ticket is worked (or be created by it).
+3. **For `full`, choose kinds by risk.** Run through [references/choosing.md](references/choosing.md) against the code and spec, then read only the sections for chosen kinds. Leave untriggered kinds out silently; list triggered-but-unneeded kinds under `Not applicable:` with a reason.
+4. **Keep architecture rules proven.** When a ticket sets up a rule that fails silently if misconfigured (import boundary, schema isolation), include a check that a deliberate violation fails.
+5. **Take expected values from outside the code.** Use spec numbers, worked examples, or literals—never recompute expected values with the code's own logic. Missing spec numbers are open points (`explore-decide` or ask the user). Performance/load/stress tests require a spec number and follow `test-benchmark`.
+6. **Respect the repo.** Match existing framework, naming and layout. Small tickets may declare `covered by <ID>` (keeping their own `**Tier:**` line). No new test beats a brittle mock-heavy test: prefer a real command (script, curl, CLI) and state why. Propose a mutation gate only for a stable severe module and ask first.
+7. **Self-check and write the plan.** Confirm: every acceptance criterion maps to a row/command including `Proof:`; every expected value cites an external source; `Contained: yes` has level-2 evidence; every chosen kind cites its code/spec trigger. Write under `## Test plan` in the ticket file and proceed (ask only if ambiguous; under `Mode: empowerment`, pick and write an `ASK:` line).
 
 ## Plan format
 
 `check`:
-
 ```
 Proof: <command> exits 0
 ```
 
-`light` and `full`:
-
+`light` and `full` (include `Not applicable:` for `full` only when a triggered kind is skipped; omit for `light`):
 ```
-Seams: <the public boundaries the tests observe, one line each>
-Baseline: <command run at Base before the first change: the touched area's tests for light, the whole suite for full; `none` when there is no code at Base>
+Seams: <public boundaries the tests observe, one per line>
+Baseline: <touched-area tests for light, full suite for full, or `none` if no code at Base>
 
 | What | Kind | Proof | Expected value comes from |
 |---|---|---|---|
@@ -80,5 +55,4 @@ Baseline: <command run at Base before the first change: the touched area's tests
 Not applicable:
 - <kind>: <reason>
 ```
-
-A seam is the public boundary a test observes: a function signature, a route, a CLI command, a message, a page. Tests live at seams and never reach into internals. The `test-tdd` skill uses the seams you list here without asking again.
+A seam is the public boundary a test observes (function signature, route, CLI command, message, page). `test-tdd` uses these seams directly.

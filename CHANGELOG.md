@@ -2,6 +2,25 @@
 
 Built on [Matt Pocock's skills](https://github.com/mattpocock/skills); v2 ideas from [Lauren Tan's pstack](https://github.com/cursor/plugins/tree/main/pstack). [Semantic Versioning](https://semver.org/).
 
+## [3.0.0] - 2026-12-28
+
+Leaner skills, hardened gates, host-agnostic harnesses, and empirical plan falsification.
+
+**Breaking / Upgrading from 2.5.0:**
+- **37 → 31 skills** (`27 → 22` auto-invoked): merged `clarify-grill-docs` → `clarify-grill`, `explore-research` → `explore-decide`, `plan-ticket-change` → `plan-tickets`, `review-impact` → `review-code`, `session-handoff` → `session-progress`, `unslop` → `technical-writing`; retired `clarify-explain` and `setup-need-install` (too prescriptive).
+- **Renamed:** `implement-spec` → `implement-epic` (also absorbs `epic`/`all` loops), `design-improve` → `design-deepen`, `review-learn` → `docs-walkthrough`.
+- **Added:** `plan-challenge` (empirical pre-implementation plan falsification) and `perf-hillclimb` (frozen-harness metric optimization loop).
+- **Moved scripts:** `skills/session-progress/scripts/state.mts`, `skills/plan-tickets/scripts/check-tickets.mts`, `skills/wizard/scripts/template.mts`.
+- **Migration script:** from the root of your repo run `node <skills>/setup-repo/scripts/migrate-v3.mts` (dry run by default, `--apply` to write) to upgrade `v2.x` `.work/` configs, tickets, snapshot refs, and `.gitignore`. It writes nothing while a reviewed ticket is undelivered, because the edits would make its review out of date, unless you add `--accept-stale-reviews`. It never sets `Mode`. It also updates skill names in `docs/agents/*.md`, and lists renamed or retired skills that are still installed.
+- **New `Review:` form:** `by user: <their words>` records that the user reviewed the ticket. A `typed` ticket closes only once it is replaced by that, a waiver, or a review.
+- **Stricter gate:** `Verdict:` is `VERIFIED` alone, read above the first `###` in `## Result`; `.work/reviews/<ID>.md` must name the reviewed snapshot; `--review-plan` refuses a `Base:` that is not a commit.
+
+**Highlights:**
+- **Uniform layered layout:** every multi-file skill uses `playbooks/`, `references/`, and `scripts/` with `SKILL.md` hubs capped under 85 lines / 6.5 KB (cutting active full-ticket lead context by ~50–64%).
+- **Host-agnostic skills:** removed `dev:` hardcoding across all skills; host differences live in `setup-repo/references/harness/`. Every file a skill needs sits inside a skill folder, so `npx skills add` installs work.
+- **Hardened delivery & flow gates:** fence-aware header/section parsing, colon-in-parens fix, GC-proof `refs/work/snapshots/<ID>` pinning, `02b-` split numbering, `--next <ID>` and `--review-plan <ID>` commands (requiring explicit `Base:`, lockfile `--stat` summary, and noise-shielded sensitive-path warnings), fail-closed `Review: self` mode check, `.work/reviews/<ID>.md` artifact verification, and independent Judge subagent + `Security` lens in `review-code`.
+- **Distilled from `pstack`:** `runtime-forensics` & `trace-forensics` (SQLite-first) in `debug-diagnose`, `formal-verify` in `setup-verify`, `reframe`/`sharpen` in `clarify-grill`, `recall` in `session-progress`, `eval.md` in `agent-docs`, and `worktree-audit.sh` in `implement-epic`.
+
 ## [2.5.0] - 2026-12-24
 
 The gate runs the proof instead of believing it.

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Design Deepen"
+  short_description: "Scan for deepening opportunities and grill picks"
+policy:
+  allow_implicit_invocation: false

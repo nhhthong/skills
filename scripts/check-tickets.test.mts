@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { checkTickets } from '../skills/plan-tickets/check-tickets.mts';
+import { checkTickets } from '../skills/plan-tickets/scripts/check-tickets.mts';
 
 type T = { id: string; nn: string; type?: string; status?: string; req?: string; blocked?: string; criteria?: boolean };
 
@@ -40,7 +40,7 @@ const repo = (tickets: T[], epic = 'sync'): { dir: string; spec: string } => {
   return { dir, spec };
 };
 
-const SCRIPT = new URL('../skills/plan-tickets/check-tickets.mts', import.meta.url).pathname;
+const SCRIPT = new URL('../skills/plan-tickets/scripts/check-tickets.mts', import.meta.url).pathname;
 
 const messages = (problems: string[]): string[] => problems.map((p) => p.slice(p.indexOf(': ') + 2)).sort();
 

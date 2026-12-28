@@ -1,5 +1,5 @@
 interface:
-  display_name: "Ask me"
+  display_name: "Ask Me"
   short_description: "Which skill to run for what you want"
 policy:
   allow_implicit_invocation: false

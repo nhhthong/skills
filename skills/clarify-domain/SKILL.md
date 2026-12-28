@@ -5,86 +5,36 @@ description: Build and sharpen a project's domain model. Use when discussing cod
 
 # Domain Modeling
 
-Actively build and sharpen the project's domain model as you design. This is the *active* discipline: challenging terms, inventing edge-case scenarios, and writing the glossary and decisions down the moment they crystallise. (Merely *reading* `GLOSSARY.md` for vocabulary is not this skill: that's a one-line habit any skill can do. This skill is for when you're changing the model, not just consuming it.)
+Actively build and sharpen the project's domain model as you design: challenge fuzzy terms, test edge-case scenarios, and write glossary entries and decisions the moment they crystallize. (Merely reading `GLOSSARY.md` for vocabulary is not this skill.)
 
-## File structure
+## Storage and layout
 
-Most repos have a single context:
+Check repo config (`docs/agents/workflow.md` or `.work/config.md`) for `Storage`:
 
-```
-/
-├── GLOSSARY.md
-├── docs/
-│   └── adr/
-│       ├── 0001-event-sourced-orders.md
-│       └── 0002-postgres-for-write-model.md
-└── src/
-```
-
-If a `GLOSSARY-MAP.md` exists at the root, the repo has multiple contexts. The map points to where each one lives:
-
-```
-/
-├── GLOSSARY-MAP.md
-├── docs/
-│   └── adr/                          ← system-wide decisions
-├── src/
-│   ├── ordering/
-│   │   ├── GLOSSARY.md
-│   │   └── docs/adr/                 ← context-specific decisions
-│   └── billing/
-│       ├── GLOSSARY.md
-│       └── docs/adr/
-```
-
-Create files lazily: only when you have something to write. If no `GLOSSARY.md` exists, create one when the first term is resolved. If no `docs/adr/` exists, create it when the first ADR is needed.
-
-**Private storage.** When the repo's configuration says `Storage: private` (`.work/config.md`), create neither `GLOSSARY.md` nor `docs/adr/`. Record a resolved term as a `note` line tagged `glossary` and a decision as a `D-n` line, in `.work/notes.md`. The rules below about what deserves a term or a decision still apply.
+- **Default (in-repo):** `GLOSSARY.md` at root (or per context via `GLOSSARY-MAP.md` — see [references/glossary-format.md](references/glossary-format.md)) and ADRs in `docs/adr/`. Create files lazily when the first term or ADR is needed.
+- **`Storage: private`:** create neither `GLOSSARY.md` nor `docs/adr/`. Record resolved terms as `note` lines tagged `glossary` and decisions as `D-n` lines in `.work/notes.md`.
+- **No `.work/` directory:** skip `.work/notes.md` writes (do not create `.work/`). Record qualifying decisions as ADRs and return non-ADR decisions in your reply.
 
 ## During the session
 
-### Challenge against the glossary
+- **Challenge against the glossary:** when a term conflicts with `GLOSSARY.md`, call it out immediately ("Your glossary defines 'cancellation' as X, but you seem to mean Y. Which is it?").
+- **Sharpen fuzzy language:** when overloaded words appear ("account"), propose canonical terms ("Customer or User?").
+- **Probe with concrete scenarios:** invent edge-case scenarios that force precision on concept boundaries.
+- **Cross-reference with code:** when a stated rule contradicts the implementation, surface the conflict and ask which is right.
 
-When the user uses a term that conflicts with the existing language in `GLOSSARY.md`, call it out immediately. "Your glossary defines 'cancellation' as X, but you seem to mean Y. Which is it?"
+## Updating GLOSSARY.md inline
 
-### Sharpen fuzzy language
+Capture resolved terms immediately using [references/glossary-format.md](references/glossary-format.md). Record only project-specific terms that caused confusion or that a new reader would misread without the entry. Keep `GLOSSARY.md` free of implementation details.
 
-When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account': do you mean the Customer or the User? Those are different things."
+## ADRs and recording decisions once
 
-### Discuss concrete scenarios
+Offer an ADR only when the 3-part gate in [references/adr-format.md](references/adr-format.md) holds (hard to reverse, surprising without context, result of a real trade-off) or project docs require one. Follow [references/adr-format.md](references/adr-format.md) for numbering and format.
 
-When domain relationships are being discussed, stress-test them with specific scenarios. Invent scenarios that probe edge cases and force the user to be precise about the boundaries between concepts.
+When `.work/` exists, every settled decision also gets a `D-n` line in `.work/notes.md`, whether or not it gets an ADR:
 
-### Cross-reference with code
-
-When the user states how something works, check whether the code agrees. If you find a contradiction, surface it: "Your code cancels entire Orders, but you just said partial cancellation is possible. Which is right?"
-
-### Update GLOSSARY.md inline
-
-When a term is resolved, update `GLOSSARY.md` right there. Don't batch these up: capture them as they happen. Use the format in [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
-
-Record only a term that was just settled because it caused confusion, or that is the project's own. A project usually needs a handful of terms, not a list of every noun in the domain. Before adding one, ask: would a new reader of this code have misread it without the entry?
-
-`GLOSSARY.md` should be totally devoid of implementation details. Do not treat `GLOSSARY.md` as a spec, a scratch pad, or a repository for implementation decisions. It is a glossary and nothing else.
-
-### Offer ADRs sparingly
-
-Only offer to create an ADR when all three are true:
-
-1. **Hard to reverse**: the cost of changing your mind later is meaningful
-2. **Surprising without context**: a future reader will wonder "why did they do it this way?"
-3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
-
-If any of the three is missing, skip the ADR. The project's own documents can override this: when they require an ADR for a kind of decision (a changed service boundary, for example), write one. Use the format in [ADR-FORMAT.md](./ADR-FORMAT.md).
-
-### Record every decision once
-
-Every decision that is settled in the session gets a `D-n` line in `.work/notes.md`, whether or not it also gets an ADR. The full text lives in exactly one place: the ADR if there is one, else the notes line. Everywhere else (spec index, tickets) write only the decision's id and one line.
-
-End the line with who decided, exactly in one of these forms:
-
-- `By: user`: the user chose it or accepted it.
-- `By: explore-decide`: that skill compared the options, and no person was there to choose.
-- `By: agent, easy to undo`: a small choice the agent took alone. Never for a data store, a public API shape, a service boundary, auth or money: those go through `dev:explore-decide` first.
-
-Before recording a decision, `grep -i` the notes and the ADR titles for the same topic. If an earlier decision contradicts the new one, show the user both and let them choose. Never decide that the newer one wins. Record the outcome as a new `D-n` line whose text starts with `supersedes D-<old>:` (the old line's ID); the old line stays as history, and the ADR (if any) gets a status note pointing to the new one.
+- **Single source of truth:** full text lives in the ADR if one exists, otherwise in the `D-n` line. Everywhere else (spec index, tickets) write only the ID and one line.
+- **Attribution:** end every `D-n` line with one of:
+  - `By: user` — the user chose or accepted it.
+  - `By: explore-decide` — `explore-decide` compared options when no user was present.
+  - `By: agent, easy to undo` — small reversible choice; never for a data store, public API, service boundary, auth, or money (those go through `explore-decide`).
+- **Contradiction check:** before recording, `grep -i` `.work/notes.md` (if present) and `docs/adr/` titles for the topic. If an earlier decision contradicts the new one, show both and let the user choose—never silently overwrite. Record superseding outcomes as a new `D-n` starting with `supersedes D-<old>:`; keep the old line and add a superseded status note to the old ADR if any.

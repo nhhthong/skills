@@ -4,9 +4,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { codeTree, deliveryProblem } from '../skills/session-progress/state.mts';
+import { codeTree, deliveryProblem } from '../skills/session-progress/scripts/state.mts';
 
-const STATE = join(import.meta.dirname, '../skills/session-progress/state.mts');
+const STATE = join(import.meta.dirname, '../skills/session-progress/scripts/state.mts');
 
 const repo = () => {
   const root = mkdtempSync(join(tmpdir(), 'gate-'));
@@ -15,6 +15,9 @@ const repo = () => {
   git('config', 'user.email', 't@example.invalid');
   git('config', 'user.name', 't');
   mkdirSync(join(root, '.work/tickets/e'), { recursive: true });
+  mkdirSync(join(root, '.work/reviews'), { recursive: true });
+  mkdirSync(join(root, 'docs/agents'), { recursive: true });
+  writeFileSync(join(root, 'docs/agents/workflow.md'), '- **Mode**: `empowerment`\n- **Delivery**: `commit`\n- **Storage**: `in-repo`\n');
   const file = join(root, '.work/tickets/e/01-T-1-a.md');
   writeFileSync(file, '# T-1: A\n\n**Status:** in-progress\n**Base:** abc1234\n**Baseline:** green\n**Tier:** full\n**Contained:** no: auth\n**Review:**\n**Reviewed:**\n\n- [x] It works\n\n' +
     '## Test plan\nSeams: GET /a\nBaseline: `npm test`\n\n| What | Kind | Proof | Expected value comes from |\n|---|---|---|---|\n| a | api | a.test | spec |\n\n' +
@@ -24,7 +27,11 @@ const repo = () => {
   git('add', '-A');
   git('commit', '-qm', 'plan');
   const set = (name: string, value: string) => writeFileSync(file, readFileSync(file, 'utf8').replace(new RegExp(`\\*\\*${name}:\\*\\*.*`), `**${name}:** ${value}`));
-  const review = () => { set('Review', 'subagents: Standards, Spec, Impact, Adversary'); set('Reviewed', codeTree(root)!); };
+  const review = () => {
+    set('Review', 'subagents: Standards, Spec, Impact, Adversary');
+    set('Reviewed', codeTree(root)!);
+    writeFileSync(join(root, '.work/reviews/T-1.md'), `# Review T-1\n\n- **Snapshot:** ${codeTree(root)}\n`);
+  };
   return { root, file, work: join(root, '.work'), git, set, review };
 };
 
@@ -45,7 +52,7 @@ test('gate: code edited after the review is refused, and a committed ticket can 
   review();
   assert.equal(deliveryProblem(work, 'T-1'), undefined);
   appendFileSync(join(root, 'feature.js'), 'fix\n');
-  assert.match(deliveryProblem(work, 'T-1')!, /changed after the review.*Fixes after a review/);
+  assert.match(deliveryProblem(work, 'T-1')!, /changed after the review.*fix-recheck/);
   set('Status', 'done');
   assert.match(deliveryProblem(work, 'T-1')!, /changed after the review/, 'the status does not switch the check off');
   review();

@@ -1,3 +1,0 @@
-interface:
-  display_name: "Change Ticket"
-  short_description: "Split, cancel or reopen a ticket"
