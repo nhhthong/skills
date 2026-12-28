@@ -1,6 +1,6 @@
 # Resume an epic run
 
-Read this when `.work/plans/epic-run.md` exists: after an interruption, or when the user has run the merge script of a wave (`micromanagement`).
+Read this when `.work/plans/epic-run.md` exists without a `Finished:` line: after an interruption, or when the user has run the merge script of a wave (`micromanagement`).
 
 1. Read the scope, target branch, integration branch, base SHA, wave number, `Merged in epic:` and `Waiting for merge:` from `epic-run.md`. A different scope was asked for: say an epic is unfinished and ask which one to work on.
 2. Check out the recorded integration branch in the main checkout: `git switch <integration-branch>`. Never create it again. The branch is gone: tell the user and stop.

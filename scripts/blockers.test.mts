@@ -223,6 +223,38 @@ test('in-repo with a PR per ticket: a ticket delivered on another branch is not 
   assert.doesNotMatch(overview(f.work), /On another branch/);
 });
 
+test('a ticket still in progress here but delivered on another branch is not resumed', () => {
+  const f = repo();
+  f.put('.work/tickets/e/01-T-1-a.md', ticket({ status: 'in-progress' }));
+  f.git('add', '-A');
+  f.git('commit', '-qm', 'plan');
+  f.git('switch', '-qc', 'feat/T-1');
+  f.put('.work/tickets/e/01-T-1-a.md', ticket({ status: 'in-review' }));
+  f.git('commit', '-qam', 'T-1');
+  f.git('switch', '-q', 'main');
+  assert.match(overview(f.work), /T-1.*in-review on feat\/T-1/);
+  assert.doesNotMatch(overview(f.work), /In progress:|implement-ticket T-1/);
+});
+
+test('an unfinished epic run is the next move, until it writes Finished', () => {
+  const f = repo();
+  f.put('.work/tickets/e/01-T-1-a.md', ticket({ status: 'in-review' }));
+  f.put('.work/plans/epic-run.md', '# Epic run\n\n- Merged in epic: T-1 (feature/T-1_a)\n');
+  assert.match(overview(f.work), /Next: implement-epic \(an epic run is unfinished/);
+  assert.doesNotMatch(overview(f.work), /no recorded subagent review/);
+  f.put('.work/plans/epic-run.md', '# Epic run\n\n- Merged in epic: T-1 (feature/T-1_a)\n- Finished: 2026-12-28\n');
+  assert.match(overview(f.work), /Next: implement-ticket T-1/);
+  f.put('.work/plans/epic-run.md', '# Epic run\n\n- Merged in epic: T-1 (feature/T-1_a)\n');
+  f.put('.work/tickets/e/01-T-1-a.md', ticket({ status: 'done' }));
+  assert.doesNotMatch(overview(f.work), /Next: implement-epic/, 'a run whose tickets are all closed is over');
+});
+
+test('config values written without backticks are read', () => {
+  const f = repo();
+  f.put('docs/agents/workflow.md', '- **Mode**: empowerment\n- **Delivery**: pr\n- **Storage:** in-repo\n');
+  assert.match(overview(f.work), /Delivery pr · Storage in-repo/);
+});
+
 test('work dir reached through a symlink is still left out of the snapshot', () => {
   const f = repo();
   reviewedTicket(f);

@@ -26,7 +26,7 @@ Read repo config (`docs/agents/workflow.md` + `docs/agents/issue-tracker.md`, or
 Check `Subagents:` in `workflow.md` (or `--review-plan` output):
 
 - `allowed` → proceed.
-- Missing under `Mode: empowerment` → write `Subagents: allowed` and proceed.
+- Missing under `Mode: empowerment` → proceed, as `allowed`. Write nothing: the snapshot is already pinned, and a config edit would enter the reviewed diff.
 - `ask first`, or missing under `micromanagement` → ask the user first unless already granted this session. A "no" triggers **No sub-agents, no review**.
 
 ## 3. Route to Playbook

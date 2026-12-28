@@ -11,6 +11,7 @@
 //   - config (`docs/agents/workflow.md` or `.work/config.md`): strips `/dev:` / `dev:` before the name of a skill
 //     (never in `npm run dev:x` or a path), renames merged/renamed skills, maps hardcoded `sonnet`/`opus` model names
 //     to `fast`/`strong`.
+//   - `docs/agents/*.md`: the same skill name changes.
 //   - `.work/notes.md`: updates `see workflow.md` pointer under `Storage: private`.
 //   - `.gitignore`: ensures `.work/proof/` is ignored under `Storage: in-repo`.
 //   - `.work/tickets/**/*.md`: converts invalid `**Status:** blocked` to `**Status:** waiting`,
@@ -20,6 +21,7 @@
 //   - a config with no `Mode` line, a legacy `Git writes` line included: only a person chooses the Mode
 //   - open tickets the v3 gates will refuse: `typed` in review, a subagent review with no `.work/reviews/<ID>.md`,
 //     `## ` headings below `## Result`
+//   - skills v3 renamed or removed that are still installed
 //   - unsigned `D-n` decisions missing `By: ...`
 //   - open tickets with raw `#<n>` blockers, missing `Tier`/`Contained`, or non-backticked `Proof:`
 //   - `.claude/skills/verify-*/` directories that may need copying to `.agents/skills/` for Antigravity
@@ -125,6 +127,26 @@ export const migrateV3 = (repoRoot: string, { apply = false, workDir, acceptStal
     if (gone.length) warnings.push(`${relative(root, configPath)} names skills that no longer exist: ${gone.join(', ')}`);
   } else {
     warnings.push('No docs/agents/workflow.md or .work/config.md found (run setup-repo).');
+  }
+
+  // The other files setup-repo seeds name skills too.
+  const agentDocs = join(root, 'docs/agents');
+  if (existsSync(agentDocs)) {
+    for (const name of readdirSync(agentDocs).filter((n) => n.endsWith('.md') && n !== 'workflow.md')) {
+      const file = join(agentDocs, name);
+      const prev = readFileSync(file, 'utf8');
+      const next = replaceSkillNames(prev);
+      maybeWrite(file, next, prev, 'update skill names & strip dev: prefix');
+      const gone = RETIRED.filter((r) => new RegExp(`\\b${r}\\b`).test(next));
+      if (gone.length) warnings.push(`${relative(root, file)} names skills that no longer exist: ${gone.join(', ')}`);
+    }
+  }
+
+  // Installing v3 adds its skills but leaves the old folders, which agents still load.
+  const oldNames = [...SKILL_RENAMES.map(([from]) => from), ...RETIRED];
+  const installed = oldNames.filter((n) => ['.claude/skills', '.agents/skills'].some((dir) => existsSync(join(root, dir, n, 'SKILL.md'))));
+  if (installed.length) {
+    warnings.push(`Skills that v3 renamed or removed are still installed: ${installed.join(', ')}. Ask the user, then: npx skills remove ${installed.join(' ')}`);
   }
 
   // 2. `.gitignore` for Storage: in-repo

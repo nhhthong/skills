@@ -231,11 +231,12 @@ test('reviewPlan requires Base:, reports lockfile stats, and warns on sensitive 
   mkdirSync(join(root, 'src/auth'), { recursive: true });
   writeFileSync(join(root, 'src/auth/jwt.ts'), 'export const verify = () => true;\n');
   writeFileSync(join(root, 'package-lock.json'), '{"lockfileVersion":3}\n');
+  writeFileSync(join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 9\n');
   writeFileSync(join(work, 'tickets/e1/01-T-1-a.md'), `# T-1: Light\n\n**Type:** feature\n**Base:** ${base}\n**Tier:** light\n**Contained:** yes: new file\n**Status:** in-progress\n`);
   const rp = reviewPlan(work, 'T-1');
   assert.equal(rp.ok, true);
   if (rp.ok) {
-    assert.match(rp.text, /LockfilesChanged:.*1 file changed/);
+    assert.match(rp.text, /LockfilesChanged:.*2 files changed/);
     assert.match(rp.text, /Warning: Tier light touches sensitive paths \(src\/auth\/jwt\.ts \[auth\/access\]\)/);
   }
   void git;

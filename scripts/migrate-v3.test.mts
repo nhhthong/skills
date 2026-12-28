@@ -40,6 +40,9 @@ const makeLegacyRepo = (mode: 'in-repo' | 'private') => {
     `# T-2: Open\n\n**Type:** feature\n**Parent:** e1\n**Requirements:** R1.2\n**Blocked by:** None\n**Status:** in-progress\n**New infrastructure:** none\n**Files:** app.js\n**Proof:** npm test\n**Reviewed:** ${tree}\n\n- [ ] works\n\n## Result\nProof: npm test passed\nApplied: dev:plan-ticket-change\n`,
   );
   mkdirSync(join(root, '.claude/skills/verify-app'), { recursive: true });
+  mkdirSync(join(root, '.claude/skills/review-impact'), { recursive: true });
+  writeFileSync(join(root, '.claude/skills/review-impact/SKILL.md'), 'old\n');
+  if (mode === 'in-repo') writeFileSync(join(root, 'docs/agents/domain.md'), 'Reached via `/dev:clarify-grill-docs` and `/dev:design-improve`.\n');
   return { root, git, tree };
 };
 
@@ -74,6 +77,8 @@ test('migrate-v3 dry-run makes no writes, --apply migrates config, tickets, giti
   assert.ok(applied.warnings.some((w) => w.includes('Tier')));
   assert.ok(applied.warnings.some((w) => w.includes('backticks')));
   assert.ok(applied.warnings.some((w) => w.includes('.claude/skills/verify-app')));
+  assert.ok(applied.warnings.some((w) => w.includes('npx skills remove review-impact')));
+  assert.equal(readFileSync(join(root, 'docs/agents/domain.md'), 'utf8'), 'Reached via `clarify-grill` and `design-deepen`.\n');
 
   // Second run is a no-op for file edits.
   const second = migrateV3(root, { apply: true });

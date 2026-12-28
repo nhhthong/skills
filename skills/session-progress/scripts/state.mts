@@ -193,7 +193,9 @@ const configText = (root: string, work: string): string =>
   readIf(join(root, 'docs/agents/workflow.md')).trim() || readIf(join(work, 'config.md')).trim();
 
 const configValue = (text: string, name: string): string =>
-  text.match(new RegExp(`\\*\\*${name}:?\\*\\*:?\\s*\`([^\`]+)\``))?.[1] ?? 'not set';
+  text.match(new RegExp(`\\*\\*${name}:?\\*\\*:?\\s*\`([^\`]+)\``))?.[1]
+  ?? text.match(new RegExp(`\\*\\*${name}(?::\\*\\*|\\*\\*[ \\t]*:)[ \\t]*([^\\n·|]*[^\\n·| \\t\\r])`))?.[1]
+  ?? 'not set';
 
 const config = (root: string, work: string): string => {
   const text = configText(root, work);
@@ -269,6 +271,15 @@ const haltedIn = (work: string, tickets: Ticket[]): Halt[] => {
 const stopLine = (halted: Halt[]): string =>
   `stopped: ${halted.map((h) => `the review of ${h.id} did not run (${h.reason})`).join('; ')}. The user decides: fix the cause and run review-code ${halted[0].id}, or waive it`;
 
+// implement-epic merges tickets into an integration branch long before they are reviewed. Until the run writes `Finished:`
+// (or its tickets are all closed), the next move belongs to the run. Returns the tickets the unfinished run names.
+const unfinishedRun = (work: string, tickets: Ticket[]): Ticket[] | undefined => {
+  const run = readIf(join(work, 'plans', 'epic-run.md'));
+  if (!run || /^[\s*-]*Finished\**:/im.test(run)) return undefined;
+  const named = tickets.filter((t) => new RegExp(`(?<![A-Za-z0-9])${t.id}(?![0-9])`).test(run));
+  return named.length && named.every((t) => t.status === 'done' || t.status === 'dropped') ? undefined : named;
+};
+
 const NAME_RULE = 'name it <ID>-<slug>.md with an id like T-4, or GH-12 for GitHub issue 12 (GL-12 on GitLab), and a lowercase slug';
 
 // The requirement lines of the spec index, then the stories of any full spec it does not already hold.
@@ -299,8 +310,10 @@ export const overview = (work: string): string => {
   if (epics) out.push('', 'Epics:', epics);
 
   const list = (name: string, rows: string[]): void => { if (rows.length) out.push('', `${name}:`, ...rows.map((r) => `- ${r}`)); };
-  const active = tickets.filter((t) => t.status === 'in-progress');
-  const inReview = tickets.filter((t) => t.status === 'in-review');
+  const elsewhere = statusOnBranches(root, work, tickets);
+  const active = tickets.filter((t) => t.status === 'in-progress' && !elsewhere.has(t.id));
+  const inReview = tickets.filter((t) => t.status === 'in-review' && !elsewhere.has(t.id));
+  const run = unfinishedRun(work, tickets);
   const notes = readNotes(readIf(join(work, 'notes.md')));
   const gaps = (t: Ticket, text: string): string => {
     const n = flowGaps({ text, id: t.id, epic: t.epic, notes, upTo: stepOf(text) ?? 'identify' }).length;
@@ -313,7 +326,6 @@ export const overview = (work: string): string => {
   };
   list('In progress', active.map(working));
   list('In review, close once the commit is merged', inReview.map(working));
-  const elsewhere = statusOnBranches(root, work, tickets);
   const ready = tickets.filter((t) => t.status === 'ready' && !elsewhere.has(t.id));
   // A ticket that also waits on a tracker issue comes after those that wait on nothing.
   const unblocked = ready.filter((t) => blockersOf(t, byId).length === 0);
@@ -356,7 +368,8 @@ export const overview = (work: string): string => {
       const text = readFileSync(t.file, 'utf8');
       const isFull = tierOf(text) === 'full' || /^[\s*`-]*Tier:[\s*`]*full\b/m.test(section(text, 'Test plan'));
       if (isTyped(text) && mode !== 'empowerment') typed.push(t.id);
-      else if (isFull && !notRunReason(text) && reviewProblem({ text, mode })) unreviewed.push(t.id);
+      // The epic reviews its merged tickets together, after the last wave.
+      else if (isFull && !(t.status === 'in-review' && run?.includes(t)) && !notRunReason(text) && reviewProblem({ text, mode })) unreviewed.push(t.id);
     }
     const rawHashBlockers = t.blockedBy.filter((b) => b.startsWith('#'));
     if (rawHashBlockers.length && t.status === 'ready') {
@@ -373,6 +386,7 @@ export const overview = (work: string): string => {
 
   const halted = haltedIn(work, tickets);
   const next = halted.length ? stopLine(halted)
+    : run ? `implement-epic (an epic run is unfinished: ${relative(root, join(work, 'plans', 'epic-run.md'))})`
     : active[0] ? `implement-ticket ${active[0].id} (resume at Step: ${header(metaBlock(readFileSync(active[0].file, 'utf8')), 'Step') || 'none'})`
     : frontier[0] ? `implement-ticket ${frontier[0].id}${verifyFirst(frontier[0]).replace(/^ · (.*)$/, ' ($1)')}`
     : inReview[0] ? `implement-ticket ${inReview[0].id} (in review: close it once its commit is merged)`
@@ -596,7 +610,7 @@ const codeOnly = (root: string, work: string): string[] => {
   const dir = workInGit(git(root, 'rev-parse', '--show-toplevel'), work);
   return [':(top)', ...(dir.startsWith('..') ? [] : [`:(top,exclude)${dir}`])];
 };
-const LOCKFILES = ['*-lock.json', '*.lock', '*go.sum'];
+const LOCKFILES = ['*-lock.json', '*pnpm-lock.yaml', '*.lock', '*go.sum'];
 
 // A `check` or `light` ticket whose diff touches auth, money or stored data was probably planned too low.
 const sensitiveWarning = (root: string, work: string, text: string, tree?: string): string | undefined => {
