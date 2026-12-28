@@ -1,3 +1,5 @@
 interface:
-  display_name: "Codebase Design"
-  short_description: "Vocabulary for deep-module design"
+  display_name: "Design Modules"
+  short_description: "Vocabulary and patterns for deep modules"
+policy:
+  allow_implicit_invocation: false

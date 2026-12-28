@@ -1,3 +1,5 @@
 interface:
-  display_name: "Prototype"
-  short_description: "Prototype to answer a design question"
+  display_name: "Explore Prototype"
+  short_description: "Build a throwaway logic, UI, or CLI spike prototype"
+policy:
+  allow_implicit_invocation: false

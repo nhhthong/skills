@@ -1,32 +1,45 @@
 ---
 name: ask-me
-description: Say what you want to do; get the skill to run and in what order.
+description: Say what you want to do; get the right skill(s) to run and in what order.
 argument-hint: "What you want to do, in your own words"
 disable-model-invocation: true
 ---
 
-Pick the skills for the user's situation from [the skill catalog](SKILLS.md). Do not run them: skills the user types cannot be started from here, so give the commands.
+# Ask me
 
-1. **Read the situation.** If the argument leaves out something that changes the answer, ask one question, not a list. The usual unknowns: is there code already, is there a ticket or only an idea, is this a first session or a return.
-2. **Choose 1 to 3 skills**, in the order to run them. Prefer `type` skills; they are the entry points. Mention an `auto` skill only when it is the real answer (for example `debug-diagnose` for a bug), because the agent starts it on its own.
-3. **Reply** with the command lines, each followed by one short reason:
+Pick 1 to 3 skills for the user's situation from [references/skills.md](references/skills.md). Do not execute `type` skills from here; return the host-agnostic skill names to run (see `docs/harness/` if the user asks for host-specific slash syntax).
+
+## Steps
+
+1. **Inspect repo state briefly.** Check `.work/workflow.md`, `.work/spec-index.md`, `.work/tickets/`, and `git status` before asking anything. Only ask one clarifying question if a real unknown changes the recommendation.
+2. **Choose 1 to 3 skills in order.** Prefer `type` skills as entry points. Name an `auto` skill only when it is the direct answer (such as `debug-diagnose` for a bug) and note that it triggers automatically.
+3. **Reply concisely** with the skill names and one short reason per line:
 
 ```text
-/dev:setup-repo         once per repo
-/dev:clarify-grill-docs settle the design first
+setup-repo       once per repo to configure storage, mode, and tracker
+clarify-grill    settle open design decisions before writing a spec
 ```
 
-Common routes:
-- Idea or roadmap, no code: `setup-repo`, `clarify-grill-docs`, `plan-spec`, `plan-tickets`, `implement-ticket`.
-- A ticket in a large repo: `setup-repo` (private storage), `implement-ticket` with the ticket id or pasted text.
-- Back after a break: `session-progress`, then `implement-ticket` with no argument.
-- A bug: describe it; `debug-diagnose` starts on its own.
-- Before committing: `review-code`. After delivery, to explain the work to the team: `review-learn`.
-- A ticket too big for one PR, or no longer needed: `plan-ticket-change`.
-- Unsure what was asked of you: `clarify-explain`. Question for someone else: `clarify-ask`.
-- Code you must change but do not understand: `explore-how` starts on its own for "how does X work", `explore-why` for "why is this here".
-- A risky diff, or "what could this break": `review-impact` starts on its own; `review-code` runs it when a change reaches outside itself.
-- A UI or CLI app with no scripted way to prove a change: `setup-verify` once.
-- A speedup or slowdown to report: `test-benchmark` starts on its own.
+## Symptom to skill
 
-If nothing fits, say so and name the closest skills from the catalog. When the user asks whether to do something at all, answer with your real judgement first; "no" is an acceptable answer.
+| Situation | Recommended skill(s) |
+|---|---|
+| New repo or first session | `setup-repo` -> `setup-tools` |
+| Idea or roadmap, no settled design | `clarify-grill` -> `plan-spec` -> `plan-tickets` |
+| Need a second opinion on a spec before coding | `plan-challenge` |
+| Question only another person can answer | `clarify-ask` |
+| Single ticket ready (or resuming unfinished work) | `implement-ticket` |
+| Whole epic of independent tickets ready | `implement-epic` |
+| Back after a break; need status | `session-progress` -> `implement-ticket` |
+| Bug you cannot explain | `debug-diagnose` (auto) |
+| Speedup/slowdown claim or optimization loop | `test-benchmark` or `perf-hillclimb` |
+| Unfamiliar code ("how does X work" / "why is this here") | `explore-how` (auto) / `explore-why` (auto) |
+| Tangled modules needing deeper interfaces | `design-deepen` |
+| Before committing or opening a PR | `review-code` (auto) -> `review-pr` (auto) |
+| Explain finished work to teammates | `docs-walkthrough` |
+| Manual setup, secrets, or cutover steps | `wizard` |
+| Unclear agent reply or human-facing doc polish | `technical-writing` (auto) |
+| App needs an automated E2E verification skill | `setup-verify` |
+| End of session; improve agent setup | `session-retro` |
+
+If nothing fits, say so and name the closest skill. If the user asks whether to do something at all, give honest judgment first; "no" is a valid answer.

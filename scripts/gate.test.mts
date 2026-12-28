@@ -4,9 +4,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { codeTree, deliveryProblem } from '../skills/session-progress/state.mts';
+import { codeTree, deliveryProblem } from '../skills/session-progress/scripts/state.mts';
 
-const STATE = join(import.meta.dirname, '../skills/session-progress/state.mts');
+const STATE = join(import.meta.dirname, '../skills/session-progress/scripts/state.mts');
 
 const repo = () => {
   const root = mkdtempSync(join(tmpdir(), 'gate-'));

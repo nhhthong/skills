@@ -1,32 +1,39 @@
 ---
 name: clarify-grill
-description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
+description: "Grill the user relentlessly about a plan, decision, or idea, sharpening terms and recording decisions/ADRs as you go. Use to stress-test thinking, reframe murky problems, or for any 'grill' request."
 ---
 
-Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
+Interview the user relentlessly until you reach a shared understanding. Map the work as a **design tree**: every decision branches into the decisions that hang off it.
 
-Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
+Read repo config (`docs/agents/workflow.md` or `.work/config.md`) for `Mode` and `Subagents`. Honor `Subagents: ask first` before spawning explorers.
 
-Format a round like so:
+## Playbooks
 
+- Problem statement is murky or overloaded → run [playbooks/reframe.md](playbooks/reframe.md) first.
+- Plan looks plausible on paper but conflates facts with taste → run [playbooks/sharpen.md](playbooks/sharpen.md).
+
+## Rounds
+
+Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are settled: questions you can ask *now* without guessing answers you haven't heard. Ask the whole frontier in one round, numbered, with your recommended answer—worded so "yes" accepts it—then wait.
+
+```markdown
+❓ **Q1** - **<title>**: <question body, including choices>
+➡️ <recommended answer>
 ```
-❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
-➡️ <your recommended answer>
+Each round reshapes the tree: settled decisions push the frontier outward and unblock downstream questions. Never ask a question that depends on another still open in the same round.
 
----
+## Facts vs. Decisions
 
-❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+Finding *facts* is your job, never the user's. When a frontier question needs a fact from the repo or docs, look it up yourself (or dispatch a read-only subagent if `Subagents` allows—don't block unrelated frontier questions on it). If only running code answers it, settle it with a throwaway script or `explore-prototype`. Put only *decisions* to the user.
 
-➡️ <your recommended answer>
-```
+## Domain modeling inline
 
-Word each question so "yes" accepts your recommended answer.
+When settling a design, interleave `clarify-domain` by default each round: challenge fuzzy or conflicting terms against `GLOSSARY.md`, update the glossary inline when a term crystallizes, and record each settled decision once (`D-n` in `.work/notes.md` when `.work/` exists, plus an ADR when the 3-part ADR gate holds).
 
-Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
+## Finishing and modes
 
-Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. A question that running something answers (does the library accept this input, which of two layouts reads better, how slow is the slow path) is a fact too: settle it with a throwaway script or the Skill tool with "dev:explore-prototype", not a question to the user. The _decisions_ are the user's: put each to them and wait.
+Stop when the frontier is empty and nothing is silently assumed. End with a short list of settled decisions.
 
-The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. End with the settled decisions as a short list; no separate confirmation is needed.
-
-Read `Mode` in `workflow.md`. Under `empowerment` there is no person to answer: take each recommended answer, write `ASK: <question> -> <answer>` for it, and go on. When another skill called you, the list is yours to hand back, not the end of the task: return it and continue that skill's next step.
+- **`Mode: empowerment`:** no person is waiting to answer. Take each recommended answer, write `ASK: <question> -> <answer>` into the active ticket's `## Result` (or `.work/notes.md` when no ticket is active), and continue. Flag the settled plan as requiring `plan-challenge` before `plan-tickets` cuts tickets.
+- **Called by another skill:** hand back the settled decisions and continue that skill's next step.

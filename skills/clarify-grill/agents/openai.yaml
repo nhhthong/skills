@@ -1,3 +1,3 @@
 interface:
-  display_name: "Grilling"
-  short_description: "Stress-test thinking a round of questions at a time"
+  display_name: "Clarify Grill"
+  short_description: "Stress-test thinking and record domain decisions a round at a time"

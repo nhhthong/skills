@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="resources/banner.png" alt="Skills for Standard Developer: clarify, plan, implement, prove, review" width="100%">
+<img src="resources/banner.png" alt="Skills for Standard Developer: clarify, challenge, plan, implement, prove, review" width="100%">
 
 <br>
 
 [![Antigravity plugin](https://img.shields.io/badge/Antigravity-plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google/docs/build-plugins/)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=anthropic&logoColor=white)](https://code.claude.com/docs/en/plugins)
-[![Version](https://img.shields.io/badge/version-2.5.0-2F5BFF)](CHANGELOG.md)
-[![Skills](https://img.shields.io/badge/skills-37-6A3DF0)](#skills)
+[![Version](https://img.shields.io/badge/version-3.0.0-2F5BFF)](CHANGELOG.md)
+[![Skills](https://img.shields.io/badge/skills-32-6A3DF0)](#skills)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A522.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 
 **From an empty folder, or one ticket in a large codebase, to a delivery you can prove.**
@@ -22,13 +22,13 @@ English · [Tiếng Việt](README.vi.md) · [繁體中文](README.zh-TW.md) · 
 
 ## Overview
 
-`dev` is an Antigravity and Claude Code plugin of 37 small skills: agree on what to build, cut it into tickets, build each against a proof, review it, and leave a record the next session can pick up.
+`dev` is an Antigravity, Claude Code, and Codex plugin of 32 small skills: agree on what to build, challenge high-risk plans empirically, cut them into tickets, build each against a proof, review independently, and leave a record the next session can pick up.
 
 - **Proof, not claims.** A ticket is done when a command on the real code prints `VERIFIED`, after it was seen failing.
-- **Process sized to risk.** A one-line change runs the existing build; stored data, outside callers and money get tests per risk and a deeper review.
-- **Independent review.** Risky tickets are reviewed by 3 to 5 subagents that did not write the code. If they cannot start, work stops and waits for you.
-- **Cheap to resume.** Notes, tickets and a spec index live under `.work/`; one command prints where the work stands.
-- **Your autonomy.** `micromanagement` asks and prints git commands for you; `empowerment` decides, logs each choice as `ASK:` and commits. Both stop before deleting data, shared migrations, deploys and customer messages.
+- **Process sized to risk.** A one-line change runs the existing build; stored data, outside callers, auth, and money get tests per risk, empirical plan falsification (`plan-challenge`), and independent review.
+- **Independent review & judge.** Risky tickets are reviewed by parallel subagents + an independent Judge subagent writing `.work/reviews/<ID>.md`, pinned to a GC-proof git snapshot ref.
+- **Lean layered skills.** Every skill uses `playbooks/`, `references/`, and `scripts/` with compact `SKILL.md` hubs and host-agnostic harness adapters under [`docs/harness/`](docs/harness/antigravity.md).
+- **Your autonomy.** `micromanagement` asks and prints git commands for you; `empowerment` decides, logs each choice as `ASK:`, and commits. Both stop before deleting data, shared migrations, deploys, protected-branch pushes, and customer messages.
 
 ## Quick start
 
@@ -55,14 +55,6 @@ npx skills add nhhthong/skills -a antigravity      # current project (.agents/sk
 npx skills add nhhthong/skills -a antigravity -g   # global (~/.gemini/antigravity/skills/)
 ```
 
-**Manual / symlink:**
-
-```bash
-git clone https://github.com/nhhthong/skills.git ~/nhhthong-skills
-mkdir -p .agents/skills
-ln -s ~/nhhthong-skills/skills/* .agents/skills/
-```
-
 ### Claude Code
 
 ```bash
@@ -79,7 +71,7 @@ claude plugin update dev@nhhthong-skills
 
 ### In your project
 
-In Antigravity / Antigravity CLI, invoke skills as `/<skill-name>` (for example, `/setup-repo`). In Claude Code, prefix with `/dev:` (for example, `/dev:setup-repo`):
+Invoke skills as `/<name>` in Antigravity, `/dev:<name>` in Claude Code, or `$<name>` in Codex (see [`docs/harness/`](docs/harness/antigravity.md)):
 
 ```text
 /setup-repo                      once per repo: storage, delivery, tracker, mode
@@ -87,103 +79,100 @@ In Antigravity / Antigravity CLI, invoke skills as `/<skill-name>` (for example,
 /ask-me <what you want to do>    not sure? get the skills to run, in order
 ```
 
-New idea or spec: `setup-repo` → `clarify-grill-docs` → `plan-spec` → `plan-tickets` → `implement-ticket`. Back after a break: `session-progress`, then `implement-ticket`.
+New idea or spec: `setup-repo` → `clarify-grill` → `plan-spec` → `plan-challenge` → `plan-tickets` → `implement-ticket`. Back after a break: `session-progress`, then `implement-ticket`.
 
 ## Resume in a new session
 
 ```bash
-node skills/session-progress/state.mts               # config, git, epics, tickets, open points, next command
-node skills/session-progress/state.mts --ticket T-4  # one ticket, its requirement lines, the notes that bind it
-node skills/session-progress/state.mts --can-deliver T-4  # may this ticket be delivered? exits 1 when its review is missing, the code changed since a self or subagent review, or its proof, rerun now, fails (--can-close skips the code check for a ticket already committed)
+node skills/session-progress/scripts/state.mts                    # config, git, epics, tickets, open points, next command
+node skills/session-progress/scripts/state.mts --ticket T-4       # one ticket, its requirement lines, the notes that bind it
+node skills/session-progress/scripts/state.mts --next T-4         # verify finished steps and print current playbook + exit artifacts
+node skills/session-progress/scripts/state.mts --review-plan T-4  # pin snapshot ref, compute required review axes and prompt paths
+node skills/session-progress/scripts/state.mts --can-deliver T-4  # delivery gate: review, snapshot freshness, flowGaps, and proof rerun
 ```
 
 ## Skills
 
-Invoke with `/<name>` in Antigravity or `/dev:<name>` in Claude Code. **You type** skills run only when called; **agent** skills also start on their own.
+Invoke with `/<name>` in Antigravity, `/dev:<name>` in Claude Code, or `$<name>` in Codex. **You type** skills run only when called; **agent** skills also start on their own.
 
 <details>
-<summary>All 37 skills</summary>
+<summary>All 32 skills</summary>
 
-**Setup**: prepare a repo, a machine and a way to drive the app
+**Setup**: prepare a repo, machine tools, and verification harnesses
 
-- [`setup-repo`](skills/setup-repo/SKILL.md) (you type): Choose storage, delivery, issue tracker and domain docs.
-- [`setup-need-install`](skills/setup-need-install/SKILL.md) (you type): Recommend helper tools to add.
-- [`setup-verify`](skills/setup-verify/SKILL.md) (you type): Generate a skill that drives the real app; `refresh` updates it.
+- [`setup-repo`](skills/setup-repo/SKILL.md) (you type): Choose storage, delivery, issue tracker, models, and domain docs.
+- [`setup-tools`](skills/setup-tools/SKILL.md) (you type): Check installed helper tools and recommend which to add.
+- [`setup-verify`](skills/setup-verify/SKILL.md) (you type): Generate an app or formal verification skill; `refresh` updates it.
 
 **Clarify**: agree on what to build
 
-- [`clarify-grill-docs`](skills/clarify-grill-docs/SKILL.md) (you type): Interview until the design settles; record terms and decisions.
-- [`clarify-ask`](skills/clarify-ask/SKILL.md) (you type): Turn a question into a questionnaire for someone else.
-- [`clarify-explain`](skills/clarify-explain/SKILL.md) (you type): Re-pitch a message that did not land.
-- [`clarify-grill`](skills/clarify-grill/SKILL.md) (agent): The interview: rounds of questions with recommended answers.
-- [`clarify-domain`](skills/clarify-domain/SKILL.md) (agent): Challenge terms, record each term and decision once.
+- [`clarify-grill`](skills/clarify-grill/SKILL.md) (agent): Relentless design interview with `reframe`/`sharpen` playbooks and inline glossary/ADR capture.
+- [`clarify-domain`](skills/clarify-domain/SKILL.md) (agent): Challenge terms against the glossary and record each term and decision once.
+- [`clarify-ask`](skills/clarify-ask/SKILL.md) (you type): Turn an unanswered decision into a questionnaire for someone else.
 
 **Explore**: answer a question before building
 
-- [`explore-decide`](skills/explore-decide/SKILL.md) (agent): Research a technical choice, recommend one option.
-- [`explore-how`](skills/explore-how/SKILL.md) (agent): Explain how a part of the code works.
-- [`explore-research`](skills/explore-research/SKILL.md) (agent): Cited findings from primary sources.
-- [`explore-prototype`](skills/explore-prototype/SKILL.md) (agent): Throwaway prototype for a design question.
-- [`explore-why`](skills/explore-why/SKILL.md) (agent): Why code is shaped this way, known kept apart from inferred.
+- [`explore-decide`](skills/explore-decide/SKILL.md) (agent): Research a technical choice or primary sources and recommend one option.
+- [`explore-how`](skills/explore-how/SKILL.md) (agent): Explain how a part of the codebase works: flow, pieces, and traps.
+- [`explore-why`](skills/explore-why/SKILL.md) (agent): Explain why code is shaped this way, keeping known facts apart from inference.
+- [`explore-prototype`](skills/explore-prototype/SKILL.md) (you type): Build a throwaway logic, UI, or CLI spike prototype.
 
-**Plan**: from source to tickets
+**Plan**: from source to verified, linted tickets
 
-- [`plan-spec`](skills/plan-spec/SKILL.md) (agent): Spec index or full spec; open points stay open.
-- [`plan-tickets`](skills/plan-tickets/SKILL.md) (agent): Epics and tracer-bullet tickets, linted; large epics drafted two ways.
-- [`plan-ticket-change`](skills/plan-ticket-change/SKILL.md) (agent): Split, cancel or reopen a ticket.
+- [`plan-spec`](skills/plan-spec/SKILL.md) (you type): Build or amend a spec index or full spec; open points stay open.
+- [`plan-challenge`](skills/plan-challenge/SKILL.md) (you type): Empirically falsify a high-risk plan before cutting tickets or writing code.
+- [`plan-tickets`](skills/plan-tickets/SKILL.md) (agent): Cut epics, slice tracer-bullet tickets, or split/cancel/reopen tickets with linter checks.
 
 **Implement**: build
 
-- [`implement-ticket`](skills/implement-ticket/SKILL.md) (agent): One ticket to a printed commit; resumes.
-- [`implement-spec`](skills/implement-spec/SKILL.md) (agent): A whole spec with parallel subagents.
+- [`implement-ticket`](skills/implement-ticket/SKILL.md) (agent): Take one ticket from intake to verified delivery; resumes cleanly.
+- [`implement-epic`](skills/implement-epic/SKILL.md) (you type): Run an epic, spec, or `all` tickets via parallel worktrees or sequential fresh subagents.
 
-**Test**: right-sized proof
+**Test & Perf**: right-sized proof and optimization
 
-- [`test-plan`](skills/test-plan/SKILL.md) (agent): The minimum proof a ticket needs.
-- [`test-tdd`](skills/test-tdd/SKILL.md) (agent): Red-green, one slice at a time.
-- [`test-benchmark`](skills/test-benchmark/SKILL.md) (agent): Vet a performance number before reporting it.
+- [`test-plan`](skills/test-plan/SKILL.md) (agent): Choose the minimum proof a ticket needs by risk tier.
+- [`test-tdd`](skills/test-tdd/SKILL.md) (agent): Red-green vertical slicing at seams.
+- [`test-benchmark`](skills/test-benchmark/SKILL.md) (you type): Vet a performance number before reporting or acting on it.
+- [`perf-hillclimb`](skills/perf-hillclimb/SKILL.md) (you type): Iterative frozen-harness metric optimization with keep/revert discipline.
 
-**Debug**: find the cause of a hard bug
+**Debug**: find the root cause of hard bugs
 
-- [`debug-diagnose`](skills/debug-diagnose/SKILL.md) (agent): Red loop, hypotheses, fix, recorded attempts.
+- [`debug-diagnose`](skills/debug-diagnose/SKILL.md) (agent): Red-capable repro loops, live runtime forensics, and SQLite-first trace forensics.
 
-**Review**: check the work
+**Review**: independent verification and PR evidence
 
-- [`review-code`](skills/review-code/SKILL.md) (agent): Standards and Spec, plus Adversary for risky tickets and Impact when the change reaches outside itself.
-- [`review-impact`](skills/review-impact/SKILL.md) (agent): What a change breaks outside its diff, proven by running code.
-- [`review-learn`](skills/review-learn/SKILL.md) (agent): Learning note for a finished ticket or epic.
-- [`review-pr`](skills/review-pr/SKILL.md) (agent): PR body: summary visual, evidence, merge danger.
+- [`review-code`](skills/review-code/SKILL.md) (agent): Parallel multi-axis review (Standards, Spec, Impact, Adversary + Security) with an independent Judge.
+- [`review-pr`](skills/review-pr/SKILL.md) (agent): Build a PR body with summary visual, real evidence, kept findings, and merge danger.
 
 **Design**: deep modules, clean seams, honest types
 
-- [`design-improve`](skills/design-improve/SKILL.md) (you type): Find modules to deepen and walk through one.
-- [`design-modules`](skills/design-modules/SKILL.md) (agent): Vocabulary for deep modules and seams, with red flags.
-- [`design-types`](skills/design-types/SKILL.md) (agent): TypeScript type discipline; loads on `.ts` files.
+- [`design-deepen`](skills/design-deepen/SKILL.md) (you type): Audit a codebase for module deepening opportunities and walk through one.
+- [`design-modules`](skills/design-modules/SKILL.md) (you type): Vocabulary, red flags, and design-it-twice patterns for deep modules and seams.
+- [`design-types`](skills/design-types/SKILL.md) (agent): TypeScript type discipline; loads on `.ts`/`.tsx` files.
 
-**Session**: status, handoff, retrospective
+**Session**: status, handoff, recall, retrospective
 
-- [`session-progress`](skills/session-progress/SKILL.md) (agent): Where the work stands and what is next, from one command.
-- [`session-handoff`](skills/session-handoff/SKILL.md) (agent): A document another agent can continue from.
-- [`session-retro`](skills/session-retro/SKILL.md) (you type): Improve the agent's environment, most severe first.
+- [`session-progress`](skills/session-progress/SKILL.md) (you type): Report work status from `state.mts`, write a handoff, or run forensic `recall`.
+- [`session-retro`](skills/session-retro/SKILL.md) (you type): Harden the agent's environment with structural fixes, ratchets, and self-pruning rules.
 
-**Other**: navigation, manual steps, writing for agents
+**Docs & Utils**: writing, walkthroughs, navigation, manual procedures
 
-- [`ask-me`](skills/ask-me/SKILL.md) (you type): Say what you want, get the skills to run.
-- [`wizard`](skills/wizard/SKILL.md) (you type): A script for steps only a human can do.
-- [`agent-docs`](skills/agent-docs/SKILL.md) (agent): Write skills, `CLAUDE.md` and other agent documents.
-- [`technical-writing`](skills/technical-writing/SKILL.md) (agent): Write docs people read: pick the doc type, then plain sentences.
-- [`unslop`](skills/unslop/SKILL.md) (agent): Cut AI tells from text people read.
+- [`technical-writing`](skills/technical-writing/SKILL.md) (agent): Write clear docs people read with built-in anti-AI-slop editing.
+- [`docs-walkthrough`](skills/docs-walkthrough/SKILL.md) (you type): Write a cited walkthrough note with Mermaid diagrams for a finished ticket or epic.
+- [`agent-docs`](skills/agent-docs/SKILL.md) (you type): Author and evaluate skills, `AGENTS.md`, and `CLAUDE.md` (with blinded A/B evals).
+- [`wizard`](skills/wizard/SKILL.md) (you type): Generate an interactive Node script for steps only a human can do.
+- [`ask-me`](skills/ask-me/SKILL.md) (you type): Diagnostic router that inspects repo state and recommends the skills to run.
 
 </details>
 
 ## Development
 
 ```bash
-npm install && npm test   # skill consistency check, then the script tests
+npm install && npm test   # skill consistency check, then all script & red-team regression tests
 ```
 
-Node.js 22.18+ is needed only for the ticket linter, the state command and `npm test`; without it the skills read the files directly.
+Node.js 22.18+ is needed only for the ticket linter, the state command, and `npm test`; without it the skills read files directly.
 
 ## More
 
-[CHANGELOG](CHANGELOG.md) · [CREDITS](CREDITS.md)
+[CHANGELOG](CHANGELOG.md) · [CREDITS](CREDITS.md) · [Harness Adapters](docs/harness/antigravity.md)

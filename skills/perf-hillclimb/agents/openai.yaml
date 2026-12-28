@@ -1,0 +1,5 @@
+interface:
+  display_name: "Perf Hillclimb"
+  short_description: "Iterative metric optimization on a frozen harness"
+policy:
+  allow_implicit_invocation: false

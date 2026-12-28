@@ -1,5 +1,5 @@
 interface:
-  display_name: "To Questionnaire"
-  short_description: "Front-load questions into a doc for someone to answer"
+  display_name: "Clarify Ask"
+  short_description: "Turn open questions into a questionnaire for someone else"
 policy:
   allow_implicit_invocation: false

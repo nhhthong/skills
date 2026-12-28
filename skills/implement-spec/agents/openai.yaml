@@ -1,3 +1,0 @@
-interface:
-  display_name: "Implement Spec"
-  short_description: "Implement the result of /dev:plan-spec and /dev:plan-tickets in code."
