@@ -67,6 +67,9 @@ test('migrate-v3 dry-run makes no writes, --apply migrates config, tickets, giti
   assert.match(readFileSync(join(root, '.work/tickets/e1/02-T-2-b.md'), 'utf8'), /^## Test plan$/m);
 
   assert.match(readFileSync(join(root, '.gitignore'), 'utf8'), /\.work\/proof\//);
+  for (const line of ['.work/handoff*', '.work/reports/', '.work/reviews/*-raw.md']) {
+    assert.ok(readFileSync(join(root, '.gitignore'), 'utf8').split('\n').includes(line), line);
+  }
   const t1 = readFileSync(join(root, '.work/tickets/e1/01-T-1-a.md'), 'utf8');
   assert.match(t1, /\*\*Status:\*\* waiting/);
   assert.match(t1, /Applied: review-code, technical-writing/);

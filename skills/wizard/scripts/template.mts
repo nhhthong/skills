@@ -154,11 +154,37 @@ async function confirm(question: string): Promise<boolean> {
 
 // ---- .env ---------------------------------------------------------------
 
+type Entry = { key: string; text: string; value: string; comment: string };
+
+/** The lines of ENV_FILE as entries: a quoted value that runs over several lines is one entry. */
+function envEntries(): Entry[] {
+  if (!existsSync(ENV_FILE)) return [];
+  const rows = readFileSync(ENV_FILE, 'utf8').replace(/\r?\n$/, '').split(/\r?\n/);
+  const quoted: Record<string, RegExp> = {
+    "'": /^('(?:[^']|'\\'')*')([ \t]+#.*|[ \t]*)$/,
+    '"': /^("(?:[^"\\]|\\[\s\S])*")([ \t]+#.*|[ \t]*)$/,
+  };
+  const entries: Entry[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const [, key = '', rest = ''] = rows[i].match(/^((?:export[ \t]+)?[A-Za-z_][\w.-]*)=(.*)$/) ?? [];
+    const quote = quoted[rest[0]];
+    let text = rows[i];
+    let match: RegExpMatchArray | null = null;
+    if (key && quote) {
+      let value = rest;
+      let last = i;
+      while (!(match = value.match(quote)) && last + 1 < rows.length) value += `\n${rows[++last]}`;
+      if (match) { text = rows.slice(i, last + 1).join('\n'); i = last; }
+    }
+    match ??= rest.match(/^(.*?)([ \t]+#.*|[ \t]*)$/);
+    entries.push({ key, text, value: match?.[1] ?? '', comment: match?.[2].trim() ? match[2] : '' });
+  }
+  return entries;
+}
+
 function existing(key: string): string | undefined {
-  if (!existsSync(ENV_FILE)) return undefined;
-  const line = readFileSync(ENV_FILE, 'utf8').split(/\r?\n/).filter((l) => l.startsWith(`${key}=`)).pop();
-  if (line === undefined) return undefined;
-  const value = line.slice(key.length + 1);
+  const value = envEntries().filter((e) => e.key === key).pop()?.value;
+  if (value === undefined) return undefined;
   if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) {
     return value.slice(1, -1).replaceAll("'\\''", "'");
   }
@@ -194,10 +220,10 @@ async function askSecret(key: string, prompt: string): Promise<string> {
 
 /** writeEnv upserts KEY='VALUE' into ENV_FILE with atomic 0600 permissions on creation, preserving blank lines and CRLF-safe parsing. */
 function writeEnv(key: string, value: string): void {
-  const existingLines = existsSync(ENV_FILE)
-    ? readFileSync(ENV_FILE, 'utf8').replace(/\r?\n$/, '').split(/\r?\n/).filter((l) => !l.startsWith(`${key}=`))
-    : [];
-  existingLines.push(`${key}='${value.replaceAll("'", "'\\''")}'`);
+  const entries = envEntries();
+  const comment = entries.filter((e) => e.key === key).pop()?.comment ?? '';
+  const existingLines = entries.filter((e) => e.key !== key).map((e) => e.text);
+  existingLines.push(`${key}='${value.replaceAll("'", "'\\''")}'${comment}`);
   writeFileSync(ENV_FILE, `${existingLines.join('\n')}\n`, { mode: 0o600 });
   values.set(key, value);
   writtenEnv.push(key);

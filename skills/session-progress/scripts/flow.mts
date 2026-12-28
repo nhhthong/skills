@@ -1,6 +1,6 @@
 // The flow check: did a ticket, or the spec index, leave behind what each finished step has to leave?
 // It checks that the record is there and in a fixed form. Whether the record is true is the review's job.
-import { headOf, header as rawHeader, metaBlock, needsNoTicket, section, stripFences, templateProblems } from '../../plan-tickets/scripts/check-tickets.mts';
+import { criteriaOf, header as rawHeader, isOpenCriterion, metaBlock, needsNoTicket, section, stripFences, templateProblems } from '../../plan-tickets/scripts/check-tickets.mts';
 import { isSpike, planProblem, tierOf } from './review-line.mts';
 
 export type Note = { id: string; date: string; kind: string; tags: string; text: string };
@@ -99,11 +99,10 @@ const testPlanProblems = (text: string, id: string): string[] => {
 
 const buildProblems = (text: string, result: string): string[] => {
   const meta = metaBlock(text);
-  const head = headOf(text);
   const out: string[] = [];
   if (!/^`?[0-9a-f]{7,40}\b/.test(header(meta, 'Base'))) out.push('**Base:** is not a commit id (`git rev-parse --short HEAD` before the first change)');
   if (tierOf(text) !== 'check' && !header(meta, 'Baseline')) out.push('**Baseline:** is empty: write `green`, `red: <failing checks>` or `none: no code at Base`');
-  const open = (head.match(/^\s*- \[ \].*$/gm) ?? []).map((l) => l.trim().slice(6));
+  const open = criteriaOf(text).filter(isOpenCriterion).map((l) => l.replace(/^\s*\S+ \[ \]\s*/, ''));
   if (open.length) out.push(`acceptance criteria not ticked (${open.length}): ${open.map((c) => `"${c.slice(0, 60)}"`).join(', ')}. Meet and prove each, then tick it`);
   if (!resultLine(result, 'Proof')) out.push(`\`## Result\` has no \`Proof:\` line: ${PROOF_FORMS}`);
   else if (!proofOf(text)) out.push(`the \`Proof:\` line of \`## Result\` cannot be rerun: write ${PROOF_FORMS}`);
@@ -125,7 +124,7 @@ const findingProblems = (text: string, result: string): string[] => {
   const [, act, fixed, kept] = (resultLine(result, 'Findings').match(/(\d+) act on, (\d+) fixed, (\d+) kept/i) ?? []).map(Number);
   if (act === undefined) return ['`## Result` has no `Findings: <n> act on, <n> fixed, <n> kept` line'];
   const out: string[] = [];
-  if (fixed + kept !== act) out.push(`Findings: ${act} act on, but ${fixed} fixed and ${kept} kept: fix the others, or keep each with its reason`);
+  if (fixed + kept !== act) out.push(`Findings: ${act} act on, but ${fixed} fixed and ${kept} kept (both count \`Act on\` findings only): fix the others, or keep each with its reason`);
   const reasons = result.split(/\r?\n/).filter((l) => /^\s*[-*] \**Kept\**:\**\s*\S/i.test(l)).length;
   if (reasons < kept) out.push(`Findings: ${kept} kept, but ${reasons} \`- Kept: <finding>: <reason>\` lines`);
   return out;
@@ -158,7 +157,7 @@ export const flowGaps = ({ text, id, epic, notes, upTo }: { text: string; id: st
 type Row = { code: string; status: string };
 
 // The codes a text names, with ranges ("R1.1-R1.4") spelled out (bounded at 500 to prevent OOM on typos).
-const codesIn = (text: string): Set<string> => {
+export const codesIn = (text: string): Set<string> => {
   const out = new Set(text.match(/\bR\d+\.\d+\b/g) ?? []);
   for (const [, group, from, group2, to] of text.matchAll(/\bR(\d+)\.(\d+)\s*(?:-|–|to|\.\.)\s*(?:R(\d+)\.)?(\d+)\b/g)) {
     const start = Number(from);

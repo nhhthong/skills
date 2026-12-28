@@ -31,12 +31,12 @@ Read [playbooks/interview.md](playbooks/interview.md) and walk through Sections 
 
 Show the user a complete draft before writing:
 
-- `in-repo`: the `## Agent skills` block for `AGENTS.md` / `CLAUDE.md`, `.gitignore` addition (`.work/proof/`), and `docs/agents/{issue-tracker,domain,workflow}.md`.
+- `in-repo`: the `## Agent skills` block for `AGENTS.md` / `CLAUDE.md`, `.gitignore` additions (local `.work/` output), and `docs/agents/{issue-tracker,domain,workflow}.md`.
 - `private`: `.work/config.md` and the `.work/` line for `.git/info/exclude`.
 
 ### 4. Write
 
-- **In-repo**: read [references/in-repo.md](references/in-repo.md) and write the `## Agent skills` block into `CLAUDE.md` or `AGENTS.md`, add `.work/proof/` to `.gitignore`, and populate `docs/agents/{issue-tracker,domain,workflow}.md` from the seed templates.
+- **In-repo**: read [references/in-repo.md](references/in-repo.md) and write the `## Agent skills` block into `CLAUDE.md` or `AGENTS.md`, add the `.gitignore` entries it lists, and populate `docs/agents/{issue-tracker,domain,workflow}.md` from the seed templates.
 - **Private**: write one file, `.work/config.md`, combining the three seed templates under `## Issue tracker`, `## Domain docs`, and `## Workflow` (demote each template's `#` to `##` and `##` to `###`), with `Storage: private`, `<PREFIX>` replaced (for `local` tracker), and `pr`-only lines stripped when `Delivery: commit`. Append `.work/` to `.git/info/exclude`. Touch nothing else in the repo.
 - **Both**: create `.work/` (and `.work/tickets/` for `local` tracker). Create `.work/notes.md` with first line `# Notes (format: see .work/config.md)` when `private`, or `# Notes (format: see docs/agents/workflow.md)` when `in-repo`.
 

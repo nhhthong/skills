@@ -18,8 +18,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { headOf, isMain, isTrackerRef, metaBlock, needsNoTicket, readFullSpecs, readTickets, stripFences, type Ticket } from '../../plan-tickets/scripts/check-tickets.mts';
-import { flowGaps, header, proofOf, section, specGaps, STEPS, stepOf, type Gap, type Note, type Step } from './flow.mts';
+import { criteriaOf, headOf, isMain, isOpenCriterion, isTrackerRef, metaBlock, needsNoTicket, readFullSpecs, readTickets, stripFences, type Ticket } from '../../plan-tickets/scripts/check-tickets.mts';
+import { codesIn, flowGaps, header, proofOf, section, specGaps, STEPS, stepOf, type Gap, type Note, type Step } from './flow.mts';
 import { containedOf, isSpike, isTyped, modeOf, notRunReason, requiredAxes, reviewProblem, tierOf } from './review-line.mts';
 
 export { section };
@@ -321,7 +321,7 @@ export const overview = (work: string): string => {
   };
   const working = (t: Ticket): string => {
     const text = readFileSync(t.file, 'utf8');
-    const open = (headOf(text).match(/^\s*- \[ \]/gm) ?? []).length;
+    const open = criteriaOf(text).filter(isOpenCriterion).length;
     return `${label(t, root)} · ${t.status} · Step: ${header(metaBlock(text), 'Step') || 'none'} · ${open}/${t.criteria} criteria open${gaps(t, text)}`;
   };
   list('In progress', active.map(working));
@@ -340,6 +340,12 @@ export const overview = (work: string): string => {
   const rows = requirementRows(work);
   // Spikes do not satisfy requirement coverage; metrics (`M<n>`) are verified by benchmarks, not cut into tickets.
   const ticketed = new Set(tickets.filter((t) => t.status !== 'dropped' && t.type !== 'spike').flatMap((t) => t.requirements));
+  // With a real tracker the tickets are issues, not files: an epic line marked cut that names one covers its requirements.
+  const dropped = new Set(tickets.filter((t) => t.status === 'dropped').flatMap((t) => t.requirements));
+  for (const line of epics.split('\n')) {
+    if (!/\bcut\b/i.test(line) || /\bnot cut\b/i.test(line) || !/#\d+\b|\b(?!ADR-)[A-Z]{2,}-\d+\b/.test(line)) continue;
+    for (const code of codesIn(line)) if (!dropped.has(code)) ticketed.add(code);
+  }
   const uncut = rows.filter((r) => /^R\d+\.\d+$/.test(r.code) && marker(r.status) === '✅' && !needsNoTicket(r.status) && !ticketed.has(r.code)).map((r) => r.code);
   if (uncut.length) out.push('', `Decided, no ticket yet: ${uncut.join(' ')}`);
   list('Open requirements', rows.filter((r) => marker(r.status) !== '✅' && marker(r.status) !== '').map((r) => `${r.code} ${r.status}: ${r.where}`));
@@ -421,8 +427,8 @@ export const brief = (work: string, id: string): string | undefined => {
   out.push(`Blocked by: ${t.blockedBy.length ? t.blockedBy.map((b) => `${b} (${byId.get(b)?.status ?? (isTrackerRef(b) ? 'on the tracker: check that it is closed' : 'no file')})`).join(', ') : 'nothing'}`);
   const what = head.match(/^\*\*What to build:\*\*[ \t]*(.*)$/m)?.[1];
   if (what) out.push('', `What to build: ${what}`);
-  const criteria = head.split('\n').filter((l) => /^\s*- \[[ xX]\]/.test(l));
-  if (criteria.length) out.push('', `Criteria (${criteria.filter((l) => /\[ \]/.test(l)).length} open of ${criteria.length}):`, ...criteria);
+  const criteria = criteriaOf(text);
+  if (criteria.length) out.push('', `Criteria (${criteria.filter(isOpenCriterion).length} open of ${criteria.length}):`, ...criteria);
 
   const rows = requirementRows(work).filter((r) => t.requirements.includes(r.code));
   if (rows.length) out.push('', 'Requirements (spec):', ...rows.map((r) => `- ${r.code} ${r.status}: ${r.where}`));

@@ -332,3 +332,40 @@ test('rebase carryover: the documented patch-id sees an indentation change', () 
   const id = (indent: string): string => execFileSync('git', ['patch-id', flag], { input: patch(indent), encoding: 'utf8' });
   assert.notEqual(id('    '), id(''));
 });
+
+test('criteria written with another list marker or under their own heading still block delivery', () => {
+  const open = (body: string): string => flowGaps({ text: `# T-1: A\n\n**Status:** in-progress\n\n${body}\n## Result\n`, id: 'T-1', epic: 'e', notes: [], upTo: 'review' })
+    .map((g) => g.problem).join('\n');
+  for (const body of ['- [x] a\n* [ ] b\n', '+ [ ] b\n', '1. [ ] b\n', '## Acceptance criteria\n\n- [ ] b\n'])
+    assert.match(open(body), /acceptance criteria not ticked \(1\): "b"/, body);
+  assert.doesNotMatch(open('- [x] a\n\n## Test plan\n\n- [ ] not a criterion\n'), /not ticked/);
+});
+
+test('real tracker: an epic cut into issues is not reported as uncut', () => {
+  const f = repo();
+  f.put('.work/spec-index.md', '## Requirements\n| ID | Where | Status |\n|---|---|---|\n| R1.1 | a | ✅ |\n| R1.2 | b | ✅ |\n| R2.1 | c | ✅ |\n\n## Epics\n- login: R1.1–R1.2. cut. GH-4\n- pay: R2.1. not cut. see GH-9\n');
+  assert.match(overview(f.work), /no ticket yet: R2\.1$/m);
+  f.put('.work/tickets/e/01-GH-5-a.md', ticket({ id: 'GH-5', status: 'dropped' }).replace(/\*\*Requirements:\*\*.*/, '**Requirements:** R1.2'));
+  assert.match(overview(f.work), /no ticket yet: R1\.2 R2\.1$/m, 'a dropped ticket opens its requirement again');
+});
+
+test('wizard: an .env rewrite keeps other entries whole and does not take a comment as the value', () => {
+  const f = repo();
+  const template = readFileSync(join(SKILLS, 'wizard/scripts/template.mts'), 'utf8');
+  f.put('w.mts', `${template.slice(0, template.indexOf('async function runWizard'))}writeEnv('KEY', existing('KEY') ?? 'none');\nwriteEnv('PEM', 'new');\n`);
+  f.put('.env', "PEM='first\nsecond'\nKEY=abc#1 # prod\nOTHER='it'\\''s\nhere' # keep\nBAD='open\nLAST=1\n");
+  execFileSync(process.execPath, ['w.mts'], { cwd: f.root, input: '', stdio: ['pipe', 'ignore', 'ignore'] });
+  assert.equal(readFileSync(join(f.root, '.env'), 'utf8'), "OTHER='it'\\''s\nhere' # keep\nBAD='open\nLAST=1\nKEY='abc#1' # prod\nPEM='new'\n");
+});
+
+test('wizard syntax check given by the skill fails on a broken script', () => {
+  const code = /`node -e "([^"]+)"`/.exec(readFileSync(join(SKILLS, 'wizard/SKILL.md'), 'utf8'))![1];
+  const f = repo();
+  const check = (text: string): number | null => {
+    f.put('w.mts', text);
+    return spawnSync(process.execPath, ['-e', code.replace('<script>', 'w')], { cwd: f.root }).status;
+  };
+  const template = readFileSync(join(SKILLS, 'wizard/scripts/template.mts'), 'utf8');
+  assert.equal(check(template), 0);
+  assert.notEqual(check(`${template}\nconst = ;\n`), 0);
+});

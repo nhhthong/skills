@@ -59,10 +59,16 @@ export const headOf = (text: string): string => {
   return idx === -1 ? stripped : stripped.slice(0, idx);
 };
 
+const CHECKBOX = /^\s*(?:[-*+]|\d+[.)]) \[[ xX]\].*$/gm;
+// The acceptance criteria: checkboxes above the first `## ` heading, or under `## Acceptance criteria`. Those elsewhere,
+// such as in `## Test plan`, do not count.
+export const criteriaOf = (text: string): string[] => `${headOf(text)}\n${stripFences(section(text, 'Acceptance criteria'))}`.match(CHECKBOX) ?? [];
+export const isOpenCriterion = (line: string): boolean => /^\s*\S+ \[ \]/.test(line);
+
 // The metadata header lines at the top of a ticket: stops at `**What to build:**`, first checkbox, or first `## `.
 export const metaBlock = (text: string): string => {
   const lines = headOf(text).split('\n');
-  const stop = lines.findIndex((l) => /^\*\*What to build:\*\*/i.test(l) || /^\s*- \[[ xX]\]/.test(l));
+  const stop = lines.findIndex((l) => /^\*\*What to build:\*\*/i.test(l) || /^\s*(?:[-*+]|\d+[.)]) \[[ xX]\]/.test(l));
   return (stop === -1 ? lines : lines.slice(0, stop)).join('\n');
 };
 
@@ -108,7 +114,7 @@ export const templateProblems = (text: string): string[] => {
   const meta = metaBlock(text);
   const out: string[] = [];
   if (/end-to-end behaviour this ticket makes work, from the user's perspective/i.test(head)) out.push('**What to build:** still holds the sentence of the template: say what this ticket makes work');
-  if (/^\s*- \[[ xX]\] (?:Acceptance criterion|Concrete observable outcome) \d+\s*$/m.test(head)) out.push('an acceptance criterion is still the one of the template');
+  if (criteriaOf(text).some((c) => /\] (?:Acceptance criterion|Concrete observable outcome) \d+\s*$/.test(c))) out.push('an acceptance criterion is still the one of the template');
   for (const h of [...HEADERS, ...WORK_HEADERS]) {
     const val = header(meta, h) ?? '';
     if (isTemplatePlaceholder(val) || (h === 'Proof' && val === 'npm test -- handler.test.ts exits 0')) {
@@ -234,8 +240,7 @@ export const readTickets = (dir: string, inScope: (relDir: string) => boolean = 
       status: rawStatus.split(/\s+/)[0],
       requirements: codes(header(meta, 'Requirements')),
       blockedBy,
-      // Acceptance criteria sit above the first unfenced `## ` section; checkboxes in `## Test plan` do not count.
-      criteria: (head.match(/^\s*- \[[ xX]\]/gm) ?? []).length,
+      criteria: criteriaOf(text).length,
     };
     tickets.push(t);
     if (!report) continue;

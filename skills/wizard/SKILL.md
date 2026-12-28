@@ -35,7 +35,7 @@ Hold the template's bar: open the URL before asking for its value, use `askSecre
 
 ### 4. Verify and hand off
 
-- Syntax-check with `node --check <script>.mts`, or type-check with `tsc --noEmit --strict --erasableSyntaxOnly <script>.mts` (note: `tsc` requires `@types/node` if checking Node globals; `node --check` needs no packages).
+- Syntax-check with `node -e "require('node:module').stripTypeScriptTypes(require('node:fs').readFileSync('<script>.mts','utf8'))"`, which needs no packages (`--check` passes a broken `.mts`), or type-check with `tsc --noEmit --strict --erasableSyntaxOnly <script>.mts` (needs `@types/node` for Node globals).
 - Note the Node 22.18+ requirement if the repo does not use Node.
 - Do not run it end-to-end (it opens browsers and blocks on input). Statically trace that every step-1 value is captured, lands in the right target, and matches CI `secrets.*`/`vars.*` names exactly.
 - Tell the user how to run it (`node <script>.mts`), and link it from `README` if committed.

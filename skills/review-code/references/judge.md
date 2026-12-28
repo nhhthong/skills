@@ -19,7 +19,7 @@ Sort every finding inside its own axis into one group, with a one-line reason:
 - **Noted**: valid observation, not actionable now.
 - **Dismissed**: wrong, nit, or missing context.
 
-**Mandatory justification:** Every `Dismissed` finding and every `Kept:` finding (an `Act on` or `Consider` item intentionally left unfixed) MUST include an explicit, code-grounded justification. Never dismiss without checking the actual code first.
+**Mandatory justification:** Every `Dismissed` finding and every `Kept:` finding (an `Act on` item intentionally left unfixed; `Consider` items are not counted as kept) MUST include an explicit, code-grounded justification. Never dismiss without checking the actual code first.
 
 ## 3. Filters
 

@@ -13,7 +13,7 @@
 //     to `fast`/`strong`.
 //   - `docs/agents/*.md`: the same skill name changes.
 //   - `.work/notes.md`: updates `see workflow.md` pointer under `Storage: private`.
-//   - `.gitignore`: ensures `.work/proof/` is ignored under `Storage: in-repo`.
+//   - `.gitignore`: under `Storage: in-repo`, ignores captures, handoffs, reports and raw review files in `.work/`.
 //   - `.work/tickets/**/*.md`: converts invalid `**Status:** blocked` to `**Status:** waiting`,
 //     drops the note in `## Test plan (added by ...)`, updates renamed skill names in `Applied:`, and pins `refs/work/snapshots/<ID>` for open
 //     tickets whose `**Reviewed:**` tree object still exists in git.
@@ -153,10 +153,12 @@ export const migrateV3 = (repoRoot: string, { apply = false, workDir, acceptStal
   const gitignorePath = join(root, '.gitignore');
   if (!isPrivate && existsSync(join(root, 'docs/agents/workflow.md'))) {
     const prev = existsSync(gitignorePath) ? readFileSync(gitignorePath, 'utf8') : '';
-    const hasProofIgnore = prev.split(/\r?\n/).some((l) => l.trim() === '.work/proof/' || l.trim() === '.work/proof');
-    if (!hasProofIgnore) {
-      const next = prev ? `${prev.replace(/\n*$/, '\n')}.work/proof/\n` : '.work/proof/\n';
-      maybeWrite(gitignorePath, next, prev, 'add .work/proof/ to .gitignore');
+    const lines = new Set(prev.split(/\r?\n/).map((l) => l.trim().replace(/\/$/, '')));
+    // Captures, handoffs, HTML reports and unfiltered review reports stay on this machine.
+    const missing = ['.work/proof/', '.work/handoff*', '.work/reports/', '.work/reviews/*-raw.md'].filter((p) => !lines.has(p.replace(/\/$/, '')));
+    if (missing.length) {
+      const next = `${prev ? prev.replace(/\n*$/, '\n') : ''}${missing.join('\n')}\n`;
+      maybeWrite(gitignorePath, next, prev, `add ${missing.join(', ')} to .gitignore`);
     }
   }
 

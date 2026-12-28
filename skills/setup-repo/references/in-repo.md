@@ -24,7 +24,7 @@ Pick the file to edit: if `CLAUDE.md` exists, edit it; else if `AGENTS.md` exist
 
 ## Gitignore
 
-Add `.work/proof/` to `.gitignore` (creating the entry if absent) so temporary verification captures, traces, and scratch harnesses stay out of git while `.work/notes.md`, `.work/spec-index.md`, and `.work/tickets/` remain tracked.
+Add `.work/proof/`, `.work/handoff*`, `.work/reports/` and `.work/reviews/*-raw.md` to `.gitignore` (each if absent) so captures, scratch harnesses, handoffs, HTML reports and unfiltered review reports stay out of git while `.work/notes.md`, `.work/spec-index.md`, and `.work/tickets/` remain tracked.
 
 ## Seed templates
 
