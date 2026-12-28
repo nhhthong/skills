@@ -4,7 +4,7 @@ Use this reference for GitHub, GitLab, Linear, or any CLI-backed tracker. Readin
 
 ## 1. Lint local drafts first
 
-Write ticket drafts in `.work/plans/<epic-slug>/drafts/` using [ticket-template.md](ticket-template.md) with temporary IDs `T-1`, `T-2`… (keep existing tracker blockers as `GH-<n>` / `GL-<n>` or `#<n>`). Run:
+Write ticket drafts in `.work/plans/<epic-slug>/drafts/` using [ticket-template.md](ticket-template.md) with temporary IDs `T-1`, `T-2`… (write an existing tracker blocker as `GH-<n>` / `GL-<n>`; it needs no local file, and `state.mts` reminds you to check that it is closed). Run:
 
 ```bash
 node <skill folder>/scripts/check-tickets.mts .work/plans/<epic-slug>/drafts --covers <decided requirement codes, comma-separated>

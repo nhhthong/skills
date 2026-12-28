@@ -7,12 +7,12 @@ disable-model-invocation: true
 
 # Ask me
 
-Pick 1 to 3 skills for the user's situation from [references/skills.md](references/skills.md). Do not execute `type` skills from here; return the host-agnostic skill names to run (see `docs/harness/` if the user asks for host-specific slash syntax).
+Pick 1 to 3 skills for the user's situation from [references/skills.md](references/skills.md). Do not execute `type` skills from here; return the host-agnostic skill names to run (see `setup-repo/references/harness/` if the user asks for host-specific slash syntax).
 
 ## Steps
 
 1. **Inspect repo state briefly.** Check `.work/workflow.md`, `.work/spec-index.md`, `.work/tickets/`, and `git status` before asking anything. Only ask one clarifying question if a real unknown changes the recommendation.
-2. **Choose 1 to 3 skills in order.** Prefer `type` skills as entry points. Name an `auto` skill only when it is the direct answer (such as `debug-diagnose` for a bug) and note that it triggers automatically.
+2. **Choose 1 to 3 skills in order.** Prefer the entry points in the table below. When the answer is an `auto` skill, note that the agent can also start it by itself.
 3. **Reply concisely** with the skill names and one short reason per line:
 
 ```text

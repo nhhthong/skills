@@ -1,7 +1,6 @@
 ---
 name: plan-challenge
-description: "Falsify a plan or epic with isolated empirical probes before coding starts."
-disable-model-invocation: true
+description: "Falsify a plan or epic with isolated empirical probes before coding. Use for a second opinion on a spec, or when plan-tickets cuts a high-risk epic."
 argument-hint: "<epic-slug or plan path>"
 ---
 
@@ -15,7 +14,7 @@ Count tickets and one-way doors (schema/data migration, public API/contract chan
 
 - **Tier 0 (skip):** `<= 3` tickets, contained change, zero one-way doors. Record a one-line skip reason in `.work/plans/<slug>/challenge.md` and stop.
 - **Tier 1 (single adversary):** 1 one-way door (or a targeted quick check). Spawn 1 isolated read-only subagent using a cross-model entry from `Models` (`adversary:`) if configured.
-- **Tier 2 (parallel adversaries):** `> 5` tickets, `>= 2` one-way doors, or `Mode: empowerment` on a non-trivial epic. Spawn 2–3 isolated subagents in one turn; each opens with [worker.md](../../shared/worker.md) and never sees another adversary's output:
+- **Tier 2 (parallel adversaries):** `> 5` tickets, `>= 2` one-way doors, or `Mode: empowerment` on a non-trivial epic. Spawn 2–3 isolated subagents in one turn; each opens with [worker.md](../review-code/references/worker.md) and never sees another adversary's output:
   1. **Premise & Reframe Breaker:** checks whether the goal is already satisfied, contradicted by ADRs/history, or solvable at a simpler seam.
   2. **Tree & Boundary Adversary:** verifies every plan assumption against real files, types, call sites, schemas, and cross-module contracts.
   3. **Failure & Timing Adversary:** hunts races, partial failures, crash/retry interleavings, ordering hazards, and unsafe rollbacks.

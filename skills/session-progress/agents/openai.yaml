@@ -2,4 +2,4 @@ interface:
   display_name: "Session Progress"
   short_description: "Report status, write handoffs, or recall context"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

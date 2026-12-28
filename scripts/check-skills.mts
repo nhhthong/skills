@@ -146,6 +146,14 @@ const markdown = readdirSync(SKILLS, { recursive: true, encoding: 'utf8' })
 const FENCE = /^[ \t]*(`{3,})[^\n]*\n[\s\S]*?^[ \t]*\1[ \t]*$/gm;
 const LINK = /\]\(([^)\s#]+)(?:#[^)]*)?\)/g;
 const links = new Map<string, string[]>();
+// Skills merged or renamed in v3. `unslop` is still a reference file, so only its use as a skill counts.
+const RETIRED = [
+  'clarify-explain', 'clarify-grill-docs', 'design-improve', 'explore-research', 'implement-spec', 'plan-ticket-change',
+  'review-impact', 'review-learn', 'session-handoff', 'setup-need-install', 'unslop',
+];
+const retired = new RegExp(`(?<![\\w/.-])(?:${RETIRED.join('|')})(?![\\w-]|\\.md)`, 'g');
+const FAMILIES = [...new Set(names.map((n) => n.split('-')[0]))].join('|');
+const SHARED = /(?:^|[\s(`])(?:\.\.\/)+(?:shared|docs)\//;
 for (const path of markdown) {
   const prose = read(path).replace(FENCE, '');
   const out: string[] = [];
@@ -157,8 +165,20 @@ for (const path of markdown) {
     else out.push(resolved);
   }
   links.set(path, out);
-  for (const m of prose.matchAll(/\bdev:([a-z][a-z-]*[a-z])(?![-\w])/g)) {
-    fail(`${path}: uses Claude-specific prefix "dev:${m[1]}" (use host-agnostic "${m[1]}" and docs/harness/)`);
+  for (const m of prose.matchAll(retired)) fail(`${path}: names "${m[0]}", a skill that was merged or renamed`);
+  for (const m of prose.matchAll(new RegExp(`\`((?:${FAMILIES})-[a-z][a-z-]*)(?=[\` ])`, 'g'))) {
+    if (!names.includes(m[1])) fail(`${path}: \`${m[1]}\` is not a skill`);
+  }
+  // An agent cannot start a typed skill, so no skill may tell it to call one.
+  for (const m of prose.matchAll(/\bcall `([a-z-]+)/gi)) {
+    if (typed.get(m[1])) fail(`${path}: calls "${m[1]}", which only the user can start`);
+  }
+  // `npx skills add` copies the skill folders and nothing beside them.
+  for (const target of out) if (!target.startsWith('skills/')) fail(`${path}: links to ${target}, which is not installed with the skills`);
+  if (SHARED.test(prose)) fail(`${path}: uses a file outside skills/, which is not installed with the skills`);
+  // The adapter for Claude Code is where its prefix is explained.
+  if (path !== 'skills/setup-repo/references/harness/claude-code.md') for (const m of prose.matchAll(/\bdev:([a-z][a-z-]*[a-z])(?![-\w])/g)) {
+    fail(`${path}: uses Claude-specific prefix "dev:${m[1]}" (use host-agnostic "${m[1]}"; host syntax belongs in setup-repo/references/harness/)`);
   }
 }
 
@@ -174,6 +194,13 @@ for (const name of names) {
   }
   for (const path of markdown.filter((p) => p.startsWith(`skills/${name}/`))) {
     if (!reached.has(path)) fail(`${path}: leaf file not reachable from ${rootSkill}`);
+  }
+}
+
+// A command written as `<skills>/<path>` runs a file that is there.
+for (const path of markdown) {
+  for (const m of read(path).matchAll(/<skills(?: folder)?>\/([\w./-]+\.(?:mts|sh|md))/g)) {
+    if (!existsSync(join(SKILLS, m[1]))) fail(`${path}: "<skills>/${m[1]}" does not exist`);
   }
 }
 

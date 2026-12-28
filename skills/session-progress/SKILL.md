@@ -1,8 +1,7 @@
 ---
 name: session-progress
-description: Report work status, write a session handoff, or recall context across sessions.
+description: "Report where epics and tickets stand, write a session handoff, or recall context after a gap. Use when asked for status, 'hand off', or 'where were we'."
 argument-hint: "Epic, ticket id, 'handoff', 'recall', or blank"
-disable-model-invocation: true
 ---
 
 # Session Progress

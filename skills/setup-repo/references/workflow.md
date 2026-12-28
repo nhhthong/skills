@@ -28,13 +28,13 @@ Delivery `pr` only (delete these lines for `commit`):
 | Tracker and pull request writes (`gh`, `glab`) | Printed; reading is always fine | Run by the agent |
 | Review | Named for you: `review-code <ID>` | Run by the agent before delivery, in subagents |
 | Entry-point skills (`plan-*`, `implement-*`, `review-code`, `docs-walkthrough`) | You type them | The agent starts them when the work reaches them |
-| Ticket `done` | When you confirm the commit or merge | In the commit that delivers it (with `pr`: once merged) |
+| Ticket `done` | When you confirm the commit or merge, and that you reviewed it | In the commit that delivers it (with `pr`: once merged) |
 
 Both modes stop at `Always pause`, and when a review cannot start its subagents: only a person waives a review. A direct request in a session ("commit it") is honoured in both. No `Mode` line means `micromanagement`. Under `empowerment`, a choice that is hard to reverse (a data store, a public API shape, a service boundary, an auth model, how money is handled) is still made, with its rejected options recorded so a person can reverse it.
 
 `Subagents: allowed` is the user's standing request to start subagents wherever a skill calls for them; no further request is needed. `ask first`: ask once per skill run and wait for the user's own answer, in both modes. No line: `allowed` under `empowerment`, else `ask first`.
 
-`Models` assigns a role (`fast`, `strong`, or `inherit`) per kind of subagent; a comma-separated list spreads multiple subagents across those roles; a missing entry means `inherit`. Each harness maps `fast` / `strong` / `inherit` to its concrete models (see `docs/harness/`).
+`Models` assigns a role (`fast`, `strong`, or `inherit`) per kind of subagent; a comma-separated list spreads multiple subagents across those roles; a missing entry means `inherit`. Each harness maps `fast` / `strong` / `inherit` to its concrete models (`references/harness/` in the `setup-repo` skill).
 
 ## Notes
 

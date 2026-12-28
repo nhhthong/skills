@@ -1,6 +1,6 @@
 // The flow check: did a ticket, or the spec index, leave behind what each finished step has to leave?
 // It checks that the record is there and in a fixed form. Whether the record is true is the review's job.
-import { headOf, header as rawHeader, metaBlock, section, templateProblems } from '../../plan-tickets/scripts/check-tickets.mts';
+import { headOf, header as rawHeader, metaBlock, needsNoTicket, section, stripFences, templateProblems } from '../../plan-tickets/scripts/check-tickets.mts';
 import { isSpike, planProblem, tierOf } from './review-line.mts';
 
 export type Note = { id: string; date: string; kind: string; tags: string; text: string };
@@ -37,11 +37,19 @@ const rawResultLine = (result: string, name: string): string => {
 };
 const resultLine = (result: string, name: string): string => rawResultLine(result, name).replace(/[*_`]/g, '').trim();
 
+// The labelled lines of `## Result`: above the first `###` heading and outside code fences, so a report pasted
+// below them, or quoted in a fence, never replaces the ticket's own verdict or proof.
+const resultLines = (text: string): string => {
+  const clean = stripFences(section(text, 'Result'));
+  const report = clean.search(/^#{3,6} /m);
+  return report === -1 ? clean : clean.slice(0, report);
+};
+
 export const PROOF_FORMS = '`Proof: `<command>` -> <the output that decides it>`, the command alone in backticks and red when the work is wrong, or `Proof: by hand: <what you did and saw>` when no command can show it';
 
 /** The proof of the `## Result` itself, never one quoted in a report below it: the command the gate reruns, or what was done by hand. */
 export const proofOf = (text: string): { command: string } | { byHand: string } | undefined => {
-  const line = rawResultLine(section(text, 'Result'), 'Proof');
+  const line = rawResultLine(resultLines(text), 'Proof');
   const command = line.match(/^(`+)(.+?)\1(?!`)/)?.[2].trim();
   if (command) return { command };
   const byHand = line.match(/^by hand:\s*(.*[\p{L}\p{N}].*)$/iu)?.[1];
@@ -126,7 +134,7 @@ const findingProblems = (text: string, result: string): string[] => {
 const verdictProblems = (result: string): string[] => {
   const verdict = resultLine(result, 'Verdict');
   const out: string[] = [];
-  if (!/^VERIFIED\b/.test(verdict)) out.push(verdict ? `the verdict is "${verdict.slice(0, 80)}": only VERIFIED is delivered` : '`## Result` has no `Verdict: VERIFIED` line');
+  if (!/^VERIFIED[.\s]*$/.test(verdict)) out.push(verdict ? `the verdict is "${verdict.slice(0, 80)}": only VERIFIED, alone on its line, is delivered (notes go on a line of their own)` : '`## Result` has no `Verdict: VERIFIED` line above its first `###` heading');
   if (!resultLine(result, 'Applied')) out.push('`## Result` has no `Applied: <leaf reads and skills called>` line');
   return out;
 };
@@ -134,8 +142,7 @@ const verdictProblems = (result: string): string[] => {
 /** What the steps before `upTo` should have left in the ticket and have not. The review lines themselves belong to `reviewProblem`. */
 export const flowGaps = ({ text, id, epic, notes, upTo }: { text: string; id: string; epic: string; notes: Note[]; upTo: Step }): Gap[] => {
   if (isSpike(text)) return [];
-  // Strictly scoped to `## Result` (stops at next unfenced `## ` heading so appended reports/comments cannot override it).
-  const result = section(text, 'Result');
+  const result = resultLines(text);
   const plan = planProblem(text);
   const left: Partial<Record<Step, string[]>> = {
     identify: templateProblems(text),
@@ -185,7 +192,7 @@ export const specGaps = ({ index, rows, notes }: { index: string; rows: Row[]; n
   const epics = section(index, 'Epics');
   if (epics) {
     const cut = codesIn(epics);
-    for (const { code } of rows) if (/^R\d+\.\d+$/.test(code) && !cut.has(code)) out.push(`${code} belongs to no epic under \`## Epics\``);
+    for (const { code, status } of rows) if (/^R\d+\.\d+$/.test(code) && !needsNoTicket(status) && !cut.has(code)) out.push(`${code} belongs to no epic under \`## Epics\``);
   }
   for (const id of new Set(section(index, 'Decisions').match(/^\s*[-*]\s*(?:\*\*)?D-\d+/gm)?.map((m) => m.match(/D-\d+/)![0]) ?? []))
     if (!notes.some((n) => n.id === id)) out.push(`${id} is listed as a decision but has no line in .work/notes.md`);

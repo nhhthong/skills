@@ -1,26 +1,34 @@
 // Migrate an existing `.work/` and repo config from v2.x to v3.0.0.
-// Safe and idempotent: defaults to --dry-run; pass --apply to write changes.
+// Idempotent: defaults to --dry-run; pass --apply to write changes.
 //
-//   node migrate-v3.mts [repo root] [--apply] [--work <dir>]
+//   node migrate-v3.mts [repo root] [--apply] [--accept-stale-reviews] [--work <dir>]
+//
+// Under `Storage: in-repo` the config and `.gitignore` are part of the code a review is pinned to, so changing them
+// makes every recorded review out of date. While an open ticket has such a review, --apply writes nothing and lists it:
+// deliver those tickets first, or pass --accept-stale-reviews and have them reviewed again.
 //
 // Automatically upgrades:
-//   - config (`docs/agents/workflow.md` or `.work/config.md`): strips `/dev:` / `dev:` prefixes,
-//     renames merged/renamed skills, maps hardcoded `sonnet`/`opus` model names to `fast`/`strong`,
-//     renames legacy `Git writes: run` to `Mode: empowerment`.
+//   - config (`docs/agents/workflow.md` or `.work/config.md`): strips `/dev:` / `dev:` before the name of a skill
+//     (never in `npm run dev:x` or a path), renames merged/renamed skills, maps hardcoded `sonnet`/`opus` model names
+//     to `fast`/`strong`.
 //   - `.work/notes.md`: updates `see workflow.md` pointer under `Storage: private`.
 //   - `.gitignore`: ensures `.work/proof/` is ignored under `Storage: in-repo`.
 //   - `.work/tickets/**/*.md`: converts invalid `**Status:** blocked` to `**Status:** waiting`,
-//     updates renamed skill names in `Applied:`, and pins `refs/work/snapshots/<ID>` for open
+//     drops the note in `## Test plan (added by ...)`, updates renamed skill names in `Applied:`, and pins `refs/work/snapshots/<ID>` for open
 //     tickets whose `**Reviewed:**` tree object still exists in git.
 // Reports (without inventing data):
+//   - a config with no `Mode` line, a legacy `Git writes` line included: only a person chooses the Mode
+//   - open tickets the v3 gates will refuse: `typed` in review, a subagent review with no `.work/reviews/<ID>.md`,
+//     `## ` headings below `## Result`
 //   - unsigned `D-n` decisions missing `By: ...`
 //   - open tickets with raw `#<n>` blockers, missing `Tier`/`Contained`, or non-backticked `Proof:`
 //   - `.claude/skills/verify-*/` directories that may need copying to `.agents/skills/` for Antigravity
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { header, isMain, metaBlock, readTickets } from '../../plan-tickets/scripts/check-tickets.mts';
-import { readNotes } from '../../session-progress/scripts/state.mts';
+import { header, isMain, metaBlock, readTickets, stripFences } from '../../plan-tickets/scripts/check-tickets.mts';
+import { modeOf } from '../../session-progress/scripts/review-line.mts';
+import { codeTree, readNotes } from '../../session-progress/scripts/state.mts';
 
 const SKILL_RENAMES: [string, string][] = [
   ['implement-spec', 'implement-epic'],
@@ -34,8 +42,17 @@ const SKILL_RENAMES: [string, string][] = [
   ['unslop', 'technical-writing'],
 ];
 
+const RETIRED = ['clarify-explain', 'setup-need-install'];
+const SKILL_NAMES = [
+  ...readdirSync(resolve(import.meta.dirname, '../..'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name),
+  ...SKILL_RENAMES.map(([from]) => from),
+  ...RETIRED,
+];
+// The prefix goes only before the name of a skill: `npm run dev:e2e`, `dev:watch` and `/dev:rw` are not ours.
+const PREFIXED = new RegExp(`(?<!\\b(?:run|npm|pnpm|yarn|bun)[ \\t]+)(?<![\\w.:/-])/?dev:(${SKILL_NAMES.join('|')})(?![\\w-])`, 'g');
+
 const replaceSkillNames = (text: string): string => {
-  let out = text.replace(/\/dev:([a-z-]+)/g, '$1').replace(/\bdev:([a-z-]+)/g, '$1');
+  let out = text.replace(PREFIXED, '$1');
   for (const [from, to] of SKILL_RENAMES) {
     out = out.replace(new RegExp(`\\b${from}\\b`, 'g'), to);
   }
@@ -57,20 +74,27 @@ export type MigrationReport = {
   changes: string[];
   warnings: string[];
   pinnedRefs: string[];
+  /** Open tickets whose recorded review this migration would make out of date. */
+  staleReviews: string[];
   applied: boolean;
 };
 
-export const migrateV3 = (repoRoot: string, { apply = false, workDir }: { apply?: boolean; workDir?: string } = {}): MigrationReport => {
+export const migrateV3 = (repoRoot: string, { apply = false, workDir, acceptStaleReviews = false }: { apply?: boolean; workDir?: string; acceptStaleReviews?: boolean } = {}): MigrationReport => {
   const root = resolve(repoRoot);
   const work = resolve(workDir ?? join(root, '.work'));
   const changes: string[] = [];
   const warnings: string[] = [];
   const pinnedRefs: string[] = [];
+  const staleReviews: string[] = [];
+  // Nothing is written before the whole plan is known, so a refused --apply leaves the repo as it was.
+  const writes: Array<() => void> = [];
+  let editsCode = false;
 
   const maybeWrite = (file: string, next: string, prev: string, reason: string): void => {
     if (next === prev) return;
     changes.push(`${relative(root, file) || file}: ${reason}`);
-    if (apply) writeFileSync(file, next, 'utf8');
+    if (relative(work, file).startsWith('..')) editsCode = true;
+    writes.push(() => writeFileSync(file, next, 'utf8'));
   };
 
   // 1. Config (`docs/agents/workflow.md` or `.work/config.md`)
@@ -82,7 +106,6 @@ export const migrateV3 = (repoRoot: string, { apply = false, workDir }: { apply?
   if (configPath) {
     const prev = readFileSync(configPath, 'utf8');
     let next = replaceSkillNames(prev);
-    next = next.replace(/(\*\*Git writes:?\*\*:?\s*`?)run(`?)/gi, '**Mode**: `empowerment`');
     // Map legacy Claude model slugs on the Models line to host-agnostic roles.
     next = next.replace(/^([\s-]*\*\*Models:?\*\*.*)$/gim, (line) =>
       line
@@ -91,10 +114,15 @@ export const migrateV3 = (repoRoot: string, { apply = false, workDir }: { apply?
         .replace(/\b(claude-)?haiku(-[0-9.-]+)?\b/gi, 'fast'),
     );
     const reasons: string[] = [];
-    if (/dev:|\/dev:/.test(prev) || SKILL_RENAMES.some(([f]) => prev.includes(f))) reasons.push('update skill names & strip dev: prefix');
-    if (/Git writes/i.test(prev)) reasons.push('replace legacy Git writes: run with Mode: empowerment');
+    if (replaceSkillNames(prev) !== prev) reasons.push('update skill names & strip dev: prefix');
     if (/\b(sonnet|opus|haiku)\b/i.test(prev) && /\b(fast|strong)\b/.test(next)) reasons.push('map model names to fast/strong roles');
     maybeWrite(configPath, next, prev, reasons.join('; ') || 'upgrade config for v3.0.0');
+    if (!modeOf(next)) {
+      const legacy = next.match(/^[\s-]*\*\*Git writes:?\*\*.*$/im)?.[0].trim().replace(/^-\s*/, '');
+      warnings.push(`No Mode line in ${relative(root, configPath)}: v3 works as micromanagement and prints git commands${legacy ? ` ("${legacy}" is no longer read)` : ''}. To let the agent commit and push, a person writes "- **Mode**: \`empowerment\`"`);
+    }
+    const gone = RETIRED.filter((r) => new RegExp(`\\b${r}\\b`).test(next));
+    if (gone.length) warnings.push(`${relative(root, configPath)} names skills that no longer exist: ${gone.join(', ')}`);
   } else {
     warnings.push('No docs/agents/workflow.md or .work/config.md found (run setup-repo).');
   }
@@ -131,6 +159,13 @@ export const migrateV3 = (repoRoot: string, { apply = false, workDir }: { apply?
   // 4. `.work/tickets/**/*.md`
   const ticketsDir = join(work, 'tickets');
   const isGit = gitOk(root, 'rev-parse', '--git-dir');
+  let tree: string | undefined | null = null;
+  const codeNow = (): string | undefined => {
+    if (tree === null) {
+      try { tree = codeTree(root, work); } catch { tree = undefined; }
+    }
+    return tree;
+  };
   if (existsSync(ticketsDir)) {
     const { tickets, misnamed } = readTickets(ticketsDir);
     for (const m of misnamed) warnings.push(`Misnamed ticket file (not parsed): ${relative(root, m)}`);
@@ -153,16 +188,25 @@ export const migrateV3 = (repoRoot: string, { apply = false, workDir }: { apply?
         reasons.push('update skill names in Applied:');
       }
 
+      // The v2 template put a note after this heading.
+      const plainHeading = next.replace(/^## Test plan[ \t]*\([^)\n]*\)[ \t]*$/m, '## Test plan');
+      if (plainHeading !== next) {
+        next = plainHeading;
+        reasons.push('plain ## Test plan heading');
+      }
+
       maybeWrite(t.file, next, prev, reasons.join('; '));
 
       // Pin GC-proof snapshot ref for open tickets with an existing git tree SHA.
       const meta = metaBlock(next);
-      const reviewed = header(meta, 'Reviewed');
+      const reviewed = header(meta, 'Reviewed') ?? '';
+      const review = header(meta, 'Review') ?? '';
       const isOpen = t.status === 'in-progress' || t.status === 'in-review';
       if (isGit && isOpen && /^[0-9a-f]{40,64}$/.test(reviewed) && gitOk(root, 'cat-file', '-e', `${reviewed}^{tree}`)) {
         const ref = `refs/work/snapshots/${safeRefPart(t.id)}`;
         pinnedRefs.push(`${t.id} -> ${ref} (${reviewed.slice(0, 7)})`);
-        if (apply) gitOk(root, 'update-ref', ref, reviewed);
+        writes.push(() => { if (!gitOk(root, 'update-ref', ref, reviewed)) warnings.push(`${t.id}: git could not write ${ref}`); });
+        if (/^(?:subagents: |self$)/.test(review) && reviewed === codeNow()) staleReviews.push(t.id);
       }
 
       // Non-mutating warnings for items requiring human judgement.
@@ -175,6 +219,14 @@ export const migrateV3 = (repoRoot: string, { apply = false, workDir }: { apply?
         if (t.type !== 'spike' && isOpen && !header(meta, 'Contained')) {
           warnings.push(`${t.id}: missing **Contained:** line in header`);
         }
+        if (isOpen && review === 'typed' && t.status === 'in-review') {
+          warnings.push(`${t.id}: in review as \`typed\`; v3 closes it only once you reviewed it: write "**Review:** by user: <your words>", or run review-code ${t.id}`);
+        }
+        if (isOpen && review.startsWith('subagents: ') && t.status === 'in-progress' && !existsSync(join(work, 'reviews', `${t.id}.md`))) {
+          warnings.push(`${t.id}: reviewed by subagents, but v3 delivers it only with their report in .work/reviews/${t.id}.md: run review-code ${t.id} again`);
+        }
+        const below = stripFences(next).split(/^## Result.*$/m)[1]?.match(/^## .+$/m)?.[0];
+        if (isOpen && below) warnings.push(`${t.id}: "${below}" stands below ## Result. v3 reads Result only up to the next ## heading: make it ### and keep the Verdict, Proof and Applied lines above it`);
         const proofLine = next.match(/^Proof:[ \t]*(.*)$/m)?.[1]?.trim();
         if (t.type !== 'spike' && isOpen && proofLine && !/^`|^by hand:/i.test(proofLine)) {
           warnings.push(`${t.id}: Result Proof line is not wrapped in backticks or "by hand:"`);
@@ -197,7 +249,10 @@ export const migrateV3 = (repoRoot: string, { apply = false, workDir }: { apply?
     }
   }
 
-  return { changes, warnings, pinnedRefs, applied: apply };
+  if (!editsCode) staleReviews.length = 0;
+  const applied = apply && (acceptStaleReviews || !staleReviews.length);
+  if (applied) for (const write of writes) write();
+  return { changes, warnings, pinnedRefs, staleReviews, applied };
 };
 
 if (isMain(import.meta.url)) {
@@ -210,18 +265,25 @@ if (isMain(import.meta.url)) {
   }
   const workIdx = args.indexOf('--work');
   const workDir = workIdx === -1 ? undefined : args.splice(workIdx, 2)[1];
-  const rest = args.filter((a) => a !== '--apply' && a !== '--dry-run');
+  const acceptStaleReviews = args.includes('--accept-stale-reviews');
+  const rest = args.filter((a) => a !== '--apply' && a !== '--dry-run' && a !== '--accept-stale-reviews');
   if (rest.some((a) => a.startsWith('-')) || rest.length > 1) {
-    console.error('migrate-v3: usage: node migrate-v3.mts [repo root] [--apply | --dry-run] [--work <dir>]');
+    console.error('migrate-v3: usage: node migrate-v3.mts [repo root] [--apply | --dry-run] [--accept-stale-reviews] [--work <dir>]');
     process.exit(1);
   }
   const root = rest[0] ?? '.';
-  const report = migrateV3(root, { apply, workDir });
-  const mode = apply ? 'APPLIED' : 'DRY-RUN';
+  const report = migrateV3(root, { apply, workDir, acceptStaleReviews });
+  const mode = report.applied ? 'APPLIED' : apply ? 'REFUSED, nothing written' : 'DRY-RUN';
   console.log(`migrate-v3 (${mode}): ${report.changes.length} file edit(s), ${report.pinnedRefs.length} snapshot ref(s), ${report.warnings.length} warning(s)`);
   for (const c of report.changes) console.log(`  [edit] ${c}`);
   for (const r of report.pinnedRefs) console.log(`  [pin]  ${r}`);
   for (const w of report.warnings) console.log(`  [warn] ${w}`);
+  if (report.staleReviews.length) {
+    const ids = report.staleReviews.join(', ');
+    if (report.applied) console.log(`  [warn] the review of ${ids} is now out of date: have it reviewed again before delivery`);
+    else console.log(`\n${ids}: reviewed and not delivered yet. These edits change files the review is pinned to, so v3 would ask for a new review.\nDeliver first, or pass --apply --accept-stale-reviews and review again.`);
+    if (apply && !report.applied) process.exit(1);
+  }
   if (!apply && (report.changes.length || report.pinnedRefs.length)) {
     console.log('\nRe-run with --apply to write these changes.');
   }

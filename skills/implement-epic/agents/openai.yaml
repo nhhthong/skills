@@ -2,4 +2,4 @@ interface:
   display_name: "Implement Epic"
   short_description: "Implement an epic, spec, or all ready tickets across waves"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

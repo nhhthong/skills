@@ -17,7 +17,8 @@ const REVIEW_FORMS = [
   '`subagents: <the axes that ran, from Standards, Spec, Impact, Adversary, in that order>`',
   '`self` (tier light)',
   '`none` (tier check)',
-  '`typed` (micromanagement)',
+  '`typed` (micromanagement, until the user has reviewed)',
+  '`by user: <their words that they reviewed it>`',
   '`waived: <the user\'s words>`',
   '`not-run: <reason>`',
 ].join(', ');
@@ -128,15 +129,17 @@ export const reviewProblem = ({ text, mode, closing = false }: { text: string; m
   const review = reviewField.value;
   if (review.startsWith('subagents: ')) return subagentProblem({ axes: review.slice('subagents: '.length), tier, contained });
   if (review.startsWith('waived: ')) return isFilled(review.slice('waived: '.length)) ? undefined : 'the waiver does not quote the user';
+  if (review.startsWith('by user: ')) return isEvidence(review.slice('by user: '.length)) ? undefined : '`by user:` does not quote the user saying they reviewed it';
   if (review === 'typed') {
     if (mode === 'unreadable') return 'the Mode line of the config is not readable, so `typed` cannot be accepted';
     if (mode === 'empowerment') return '`typed` is for micromanagement: under empowerment the agent runs the review';
-    if (closing) return '`typed` means the user has not reviewed this ticket yet: run review-code or record a waiver before closing';
+    if (closing) return '`typed` means the user has not reviewed this ticket yet. Ask them: when they say they reviewed it, write `**Review:** by user: <their words>`; otherwise run review-code or record their waiver';
     return undefined;
   }
   if (review === 'none' && tier === 'check') return undefined;
   if (review === 'self' && tier !== 'full') {
-    if (mode !== 'empowerment') return '`self` is for empowerment: with micromanagement, missing, or unreadable Mode write `typed` or run review-code';
+    // Mode decides who may review at delivery. A ticket already delivered is not judged again by a later Mode.
+    if (!closing && mode !== 'empowerment') return '`self` is for empowerment: with micromanagement, missing, or unreadable Mode write `typed` or run review-code';
     return undefined;
   }
   return `"${review}" is not a review for tier ${tier}. Forms: ${REVIEW_FORMS}`;

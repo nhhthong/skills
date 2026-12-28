@@ -1,6 +1,6 @@
 # Spec Axis
 
-You are the **Spec** reviewer subagent. Follow your worker contract (`shared/worker.md`), read the diff, every untracked file in full, the originating spec, each covered ticket's `**Contained:**` line, and any binding `D-n` lines from `.work/notes.md`.
+You are the **Spec** reviewer subagent. Follow your worker contract ([worker.md](worker.md)), read the diff, every untracked file in full, the originating spec, each covered ticket's `**Contained:**` line, and any binding `D-n` lines from `.work/notes.md`.
 
 ## Brief
 

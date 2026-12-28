@@ -18,7 +18,7 @@ Generate or maintain a project verification skill that an agent can run cold, mi
 ## Project skills directory & storage
 
 1. Read the repo's storage setting (`docs/agents/workflow.md`, or `.work/config.md` when private).
-2. Auto-detect the project skills directory per `docs/harness/`:
+2. Auto-detect the project skills directory per `setup-repo/references/harness/`:
    - **Antigravity / Codex**: `.agents/skills/verify-<app>/`
    - **Claude Code**: `.claude/skills/verify-<app>/`
    - If one directory already exists in the repo and the other does not, match the existing convention.

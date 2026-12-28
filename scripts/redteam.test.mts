@@ -98,7 +98,7 @@ test('red-team A2: assume-unchanged and symlink-to-work are caught by codeTree',
   const snap = codeTree(root, work)!;
   writeFileSync(join(work, 'tickets/e1/01-T-1-a.md'), validTicket(base, snap));
   assert.match(deliveryProblem(work, 'T-1')!, /review artifact missing/);
-  writeFileSync(join(work, 'reviews/T-1.md'), '# Review T-1\n');
+  writeFileSync(join(work, 'reviews/T-1.md'), `# Review T-1\n\n- **Snapshot:** ${snap}\n`);
   assert.equal(deliveryProblem(work, 'T-1'), undefined);
 
   git('update-index', '--assume-unchanged', 'app.js');
@@ -127,7 +127,7 @@ Applied: review-code
 test('red-team A5: fenced ## heading cannot hide unchecked criteria, trailing section cannot override Result, and prefix heading cannot hijack proofOf', () => {
   const { root, work, base } = makeRepo();
   const snap = codeTree(root, work)!;
-  writeFileSync(join(work, 'reviews/T-1.md'), '# Review T-1\n');
+  writeFileSync(join(work, 'reviews/T-1.md'), `# Review T-1\n\n- **Snapshot:** ${snap}\n`);
   const ticket = validTicket(base, snap);
 
   // Fenced ## above unchecked criterion
@@ -148,7 +148,7 @@ test('red-team A5: fenced ## heading cannot hide unchecked criteria, trailing se
 test('red-team A6: prose bullets in description/criteria do not trigger 2 Review lines or global not-run DoS', () => {
   const { root, work, base } = makeRepo();
   const snap = codeTree(root, work)!;
-  writeFileSync(join(work, 'reviews/T-1.md'), '# Review T-1\n');
+  writeFileSync(join(work, 'reviews/T-1.md'), `# Review T-1\n\n- **Snapshot:** ${snap}\n`);
   const withProse = validTicket(base, snap).replace('- [x] Works', '- [x] Works\n- [x] Review: users can submit product reviews\n- [x] Review: not-run - render grey badge');
   writeFileSync(join(work, 'tickets/e1/01-T-1-a.md'), withProse);
   assert.equal(deliveryProblem(work, 'T-1'), undefined);
@@ -157,7 +157,7 @@ test('red-team A6: prose bullets in description/criteria do not trigger 2 Review
 test('red-team A7 & A8: custom work dir snapshots cleanly, --can-close rejects unreviewed typed, and mutually exclusive CLI flags fail', () => {
   const { root, work, base } = makeRepo('mywork');
   const snap = codeTree(root, work)!;
-  writeFileSync(join(work, 'reviews/T-1.md'), '# Review T-1\n');
+  writeFileSync(join(work, 'reviews/T-1.md'), `# Review T-1\n\n- **Snapshot:** ${snap}\n`);
   writeFileSync(join(work, 'tickets/e1/01-T-1-a.md'), validTicket(base, snap));
   assert.equal(deliveryProblem(work, 'T-1'), undefined);
 
@@ -248,6 +248,11 @@ test('reviewPlan requires Base:, reports lockfile stats, and warns on sensitive 
     ['src/billing/stripe-webhook.ts', 'payment/billing'],
     ['.env.production', 'crypto/secrets'],
     ['src/worker/outbox.ts', 'concurrency/async'],
+    ['src/authService.ts', 'auth/access'],
+    ['src/auth/token.ts', 'auth/access'],
+    ['src/userPermissions.ts', 'auth/access'],
+    ['src/authentication/index.ts', 'auth/access'],
+    ['src/PaymentService.ts', 'payment/billing'],
     ['.github/workflows/deploy.yml', 'infra/ci'],
   ] as const) {
     const hits = sensitivePathWarnings([p]);
@@ -260,10 +265,12 @@ test('reviewPlan requires Base:, reports lockfile stats, and warns on sensitive 
     sensitivePathWarnings([
       '.work/notes.md',
       'skills/session-progress/scripts/state.mts',
-      'shared/worker.md',
+      'skills/review-code/references/worker.md',
       'scripts/state.test.mts',
       'docs/privacy-policy.md',
       'src/styles/tokens.css',
+      'src/design-tokens.ts',
+      'src/parser/tokenizer.ts',
       'src/components/feedback.tsx',
       'src/utils/sandbox.ts',
       'src/data/authors.ts',

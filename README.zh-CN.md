@@ -31,7 +31,7 @@ agy plugin install https://github.com/nhhthong/skills     # Antigravity
 claude plugin marketplace add nhhthong/skills && claude plugin install dev@nhhthong-skills   # Claude Code
 ```
 
-在 Antigravity 中使用 `/<name>`，Claude Code 中使用 `/dev:<name>`，Codex 中使用 `$<name>`（详见 [`docs/harness/`](docs/harness/antigravity.md)）。
+在 Antigravity 中使用 `/<name>`，Claude Code 中使用 `/dev:<name>`，Codex 中使用 `$<name>`（详见 [`skills/setup-repo/references/harness/`](skills/setup-repo/references/harness/antigravity.md)）。
 
 ## 在新会话中继续
 
@@ -51,23 +51,23 @@ node skills/session-progress/scripts/state.mts --can-deliver T-4
 
 **Clarify**：[`clarify-grill`](skills/clarify-grill/SKILL.md) (自动) · [`clarify-domain`](skills/clarify-domain/SKILL.md) (自动) · [`clarify-ask`](skills/clarify-ask/SKILL.md) (手动)
 
-**Explore**：[`explore-decide`](skills/explore-decide/SKILL.md) (自动) · [`explore-how`](skills/explore-how/SKILL.md) (自动) · [`explore-why`](skills/explore-why/SKILL.md) (自动) · [`explore-prototype`](skills/explore-prototype/SKILL.md) (手动)
+**Explore**：[`explore-decide`](skills/explore-decide/SKILL.md) (自动) · [`explore-how`](skills/explore-how/SKILL.md) (自动) · [`explore-why`](skills/explore-why/SKILL.md) (自动) · [`explore-prototype`](skills/explore-prototype/SKILL.md) (自动)
 
-**Plan**：[`plan-spec`](skills/plan-spec/SKILL.md) (手动) · [`plan-challenge`](skills/plan-challenge/SKILL.md) (手动) · [`plan-tickets`](skills/plan-tickets/SKILL.md) (自动)
+**Plan**：[`plan-spec`](skills/plan-spec/SKILL.md) (自动) · [`plan-challenge`](skills/plan-challenge/SKILL.md) (自动) · [`plan-tickets`](skills/plan-tickets/SKILL.md) (自动)
 
-**Implement**：[`implement-ticket`](skills/implement-ticket/SKILL.md) (自动) · [`implement-epic`](skills/implement-epic/SKILL.md) (手动)
+**Implement**：[`implement-ticket`](skills/implement-ticket/SKILL.md) (自动) · [`implement-epic`](skills/implement-epic/SKILL.md) (自动)
 
-**Test & Perf**：[`test-plan`](skills/test-plan/SKILL.md) (自动) · [`test-tdd`](skills/test-tdd/SKILL.md) (自动) · [`test-benchmark`](skills/test-benchmark/SKILL.md) (手动) · [`perf-hillclimb`](skills/perf-hillclimb/SKILL.md) (手动)
+**Test & Perf**：[`test-plan`](skills/test-plan/SKILL.md) (自动) · [`test-tdd`](skills/test-tdd/SKILL.md) (自动) · [`test-benchmark`](skills/test-benchmark/SKILL.md) (自动) · [`perf-hillclimb`](skills/perf-hillclimb/SKILL.md) (手动)
 
 **Debug**：[`debug-diagnose`](skills/debug-diagnose/SKILL.md) (自动)
 
 **Review**：[`review-code`](skills/review-code/SKILL.md) (自动) · [`review-pr`](skills/review-pr/SKILL.md) (自动)
 
-**Design**：[`design-deepen`](skills/design-deepen/SKILL.md) (手动) · [`design-modules`](skills/design-modules/SKILL.md) (手动) · [`design-types`](skills/design-types/SKILL.md) (自动)
+**Design**：[`design-deepen`](skills/design-deepen/SKILL.md) (手动) · [`design-modules`](skills/design-modules/SKILL.md) (自动) · [`design-types`](skills/design-types/SKILL.md) (自动)
 
-**Session**：[`session-progress`](skills/session-progress/SKILL.md) (手动) · [`session-retro`](skills/session-retro/SKILL.md) (手动)
+**Session**：[`session-progress`](skills/session-progress/SKILL.md) (自动) · [`session-retro`](skills/session-retro/SKILL.md) (手动)
 
-**Docs & Utils**：[`technical-writing`](skills/technical-writing/SKILL.md) (自动) · [`docs-walkthrough`](skills/docs-walkthrough/SKILL.md) (手动) · [`agent-docs`](skills/agent-docs/SKILL.md) (手动) · [`wizard`](skills/wizard/SKILL.md) (手动) · [`ask-me`](skills/ask-me/SKILL.md) (手动)
+**Docs & Utils**：[`technical-writing`](skills/technical-writing/SKILL.md) (自动) · [`docs-walkthrough`](skills/docs-walkthrough/SKILL.md) (自动) · [`agent-docs`](skills/agent-docs/SKILL.md) (手动) · [`wizard`](skills/wizard/SKILL.md) (手动) · [`ask-me`](skills/ask-me/SKILL.md) (手动)
 
 </details>
 
@@ -77,4 +77,4 @@ node skills/session-progress/scripts/state.mts --can-deliver T-4
 npm install && npm test
 ```
 
-[CHANGELOG](CHANGELOG.md) · [CREDITS](CREDITS.md) · [Harness Adapters](docs/harness/antigravity.md)
+[CHANGELOG](CHANGELOG.md) · [CREDITS](CREDITS.md) · [Harness Adapters](skills/setup-repo/references/harness/antigravity.md)

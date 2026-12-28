@@ -1,7 +1,6 @@
 ---
 name: test-benchmark
-description: "Vet a performance number: limiter, tuning, errors, repeats, and end-to-end share."
-disable-model-invocation: true
+description: "Vet a performance number: limiter, tuning, errors, repeats, end-to-end share. Use when you measure a speedup, regression, latency or throughput."
 metadata:
   credits:
     skill: benchmark-checklist

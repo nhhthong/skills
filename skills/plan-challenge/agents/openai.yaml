@@ -2,4 +2,4 @@ interface:
   display_name: "Plan Challenge"
   short_description: "Empirical falsification of a plan before coding"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

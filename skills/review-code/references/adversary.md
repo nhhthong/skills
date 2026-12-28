@@ -30,15 +30,29 @@ Use local fixtures, mocks, in-memory/temp databases, or loopback stubs only.
 ## Execution & Language Rules
 
 - **Hands off tracked files in the main working tree.** Never edit tracked files in place.
-- **Interpreted languages (JS/TS scripts, Python, Ruby, Shell):** write a runnable repro script under `.work/proof/adversary-<lens>/` that imports/calls the real code and run it there.
-- **Compiled/typed languages (Go, Rust, Java, TypeScript projects):** do not force uncompilable standalone files in `.work/proof/`. Create a temporary `git worktree add --detach /tmp/adversary-<lens>-<id> HEAD` (applying uncommitted changes if needed), add a real test calling the internal packages, run `go test` / `cargo test` / `mvn` / `vitest` / etc., save the repro test or patch under `.work/proof/adversary-<lens>/`, and remove the worktree (`git worktree remove --force`) before finishing.
+- **Every finding comes with a script that can be run again.** Save it as `.work/proof/adversary-<lens>/<n>/repro.sh`, called as `bash repro.sh <snapshot tree id>` from the repo root. The Judge, and the recheck after a fix, run that file and nothing else, so it may not depend on a folder you removed.
+- **Code that runs from source (Python, Ruby, Shell, plain JS or TS scripts):** the script imports or calls the real code in place.
+- **Code that needs its project to build (Go, Rust, Java, TypeScript projects with a build or test runner):** do not force uncompilable standalone files in `.work/proof/`. Save the test you add beside the script, and let the script build a throwaway worktree of the reviewed snapshot each time it runs:
+
+  ```bash
+  set -euo pipefail
+  here="$(cd "$(dirname "$0")" && pwd)"
+  tmp="$(mktemp -d)"
+  trap 'git worktree remove --force "$tmp/wt" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+  commit="$(git -c user.name=adversary -c user.email=adversary@localhost commit-tree "$1" -p HEAD -m repro)"
+  git worktree add --quiet --detach "$tmp/wt" "$commit"
+  cp "$here/break_test.go" "$tmp/wt/internal/orders/"
+  (cd "$tmp/wt" && go test -race ./internal/orders -run TestBreak)
+  ```
+
+  Install dependencies in the script when the build needs them. Run the saved script once more before you report: its output is the finding's output.
 - **Multi-run for Timing races:** For concurrency/timing findings, run the repro multiple times (e.g., 5–20 iterations or with a race detector such as `go test -race`) and report the exact failure rate (`k/N runs failed`).
 
 ## Brief
 
 Give each adversary `DiffCmd`, untracked file list, ticket goal and acceptance criteria, its assigned lens, and:
 
-> Break this change under your assigned lens. Every finding needs three things: the exact command you ran, its decisive output, and the output the goal requires instead. Leave out anything you did not run: style, naming, or "this could fail if". Return each finding as: lens, model role, command, actual output (decisive lines, plus `k/N` rate for Timing), expected output, and `file:line` of the cause. "No breakage found" with the commands you tried is a valid report.
+> Break this change under your assigned lens. Every finding needs three things: the `repro.sh` command you ran, its decisive output, and the output the goal requires instead. Leave out anything you did not run: style, naming, or "this could fail if". Return each finding as: lens, model role, command, actual output (decisive lines, plus `k/N` rate for Timing), expected output, and `file:line` of the cause. "No breakage found" with the commands you tried is a valid report.
 
 Verification and sorting are performed by the independent Judge subagent ([judge.md](judge.md)).
 

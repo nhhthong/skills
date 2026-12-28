@@ -32,7 +32,7 @@ Use this playbook for `light` and `full` tickets (and bug tickets). Before each 
   - **`light` / `full`:** call `test-tdd` and build one slice at a time at the plan's seams.
   - **Sweeps, migrations, bugs, or multi-commit work:** follow [references/sequence.md](../references/sequence.md).
 - Run single test files often and the full suite once at the end. When a test fails, fix the code. Record external failures (race, leaked key, broken tool) in `.work/notes.md` as `I-n` / `A-n` / `F-n`. Open a `bug` ticket per `workflow.md` for unrelated issues affecting other tickets.
-- **Stop when the plan is wrong:** repeated workarounds, needing another ticket's scope, unexpected locks/casts/required fields, or `Proof:` depending on a later ticket -> document in `## Result` and call `plan-ticket-change` (or tell the user under `micromanagement`). Adding a test or helper to `Files:` is not a stop.
+- **Stop when the plan is wrong:** repeated workarounds, needing another ticket's scope, unexpected locks/casts/required fields, or `Proof:` depending on a later ticket -> document in `## Result` and call `plan-tickets` (`split <ID>` or `cancel <ID>`) (or tell the user under `micromanagement`). Adding a test or helper to `Files:` is not a stop.
 
 ### Step 4 exit artifacts (REQUIRED before setting `Step: review`)
 

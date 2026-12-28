@@ -31,7 +31,7 @@ agy plugin install https://github.com/nhhthong/skills     # Antigravity
 claude plugin marketplace add nhhthong/skills && claude plugin install dev@nhhthong-skills   # Claude Code
 ```
 
-在 Antigravity 中使用 `/<name>`，Claude Code 中使用 `/dev:<name>`，Codex 中使用 `$<name>`（詳見 [`docs/harness/`](docs/harness/antigravity.md)）。
+在 Antigravity 中使用 `/<name>`，Claude Code 中使用 `/dev:<name>`，Codex 中使用 `$<name>`（詳見 [`skills/setup-repo/references/harness/`](skills/setup-repo/references/harness/antigravity.md)）。
 
 ## 在新工作階段中繼續
 
@@ -51,23 +51,23 @@ node skills/session-progress/scripts/state.mts --can-deliver T-4
 
 **Clarify**：[`clarify-grill`](skills/clarify-grill/SKILL.md) (自動) · [`clarify-domain`](skills/clarify-domain/SKILL.md) (自動) · [`clarify-ask`](skills/clarify-ask/SKILL.md) (手動)
 
-**Explore**：[`explore-decide`](skills/explore-decide/SKILL.md) (自動) · [`explore-how`](skills/explore-how/SKILL.md) (自動) · [`explore-why`](skills/explore-why/SKILL.md) (自動) · [`explore-prototype`](skills/explore-prototype/SKILL.md) (手動)
+**Explore**：[`explore-decide`](skills/explore-decide/SKILL.md) (自動) · [`explore-how`](skills/explore-how/SKILL.md) (自動) · [`explore-why`](skills/explore-why/SKILL.md) (自動) · [`explore-prototype`](skills/explore-prototype/SKILL.md) (自動)
 
-**Plan**：[`plan-spec`](skills/plan-spec/SKILL.md) (手動) · [`plan-challenge`](skills/plan-challenge/SKILL.md) (手動) · [`plan-tickets`](skills/plan-tickets/SKILL.md) (自動)
+**Plan**：[`plan-spec`](skills/plan-spec/SKILL.md) (自動) · [`plan-challenge`](skills/plan-challenge/SKILL.md) (自動) · [`plan-tickets`](skills/plan-tickets/SKILL.md) (自動)
 
-**Implement**：[`implement-ticket`](skills/implement-ticket/SKILL.md) (自動) · [`implement-epic`](skills/implement-epic/SKILL.md) (手動)
+**Implement**：[`implement-ticket`](skills/implement-ticket/SKILL.md) (自動) · [`implement-epic`](skills/implement-epic/SKILL.md) (自動)
 
-**Test & Perf**：[`test-plan`](skills/test-plan/SKILL.md) (自動) · [`test-tdd`](skills/test-tdd/SKILL.md) (自動) · [`test-benchmark`](skills/test-benchmark/SKILL.md) (手動) · [`perf-hillclimb`](skills/perf-hillclimb/SKILL.md) (手動)
+**Test & Perf**：[`test-plan`](skills/test-plan/SKILL.md) (自動) · [`test-tdd`](skills/test-tdd/SKILL.md) (自動) · [`test-benchmark`](skills/test-benchmark/SKILL.md) (自動) · [`perf-hillclimb`](skills/perf-hillclimb/SKILL.md) (手動)
 
 **Debug**：[`debug-diagnose`](skills/debug-diagnose/SKILL.md) (自動)
 
 **Review**：[`review-code`](skills/review-code/SKILL.md) (自動) · [`review-pr`](skills/review-pr/SKILL.md) (自動)
 
-**Design**：[`design-deepen`](skills/design-deepen/SKILL.md) (手動) · [`design-modules`](skills/design-modules/SKILL.md) (手動) · [`design-types`](skills/design-types/SKILL.md) (自動)
+**Design**：[`design-deepen`](skills/design-deepen/SKILL.md) (手動) · [`design-modules`](skills/design-modules/SKILL.md) (自動) · [`design-types`](skills/design-types/SKILL.md) (自動)
 
-**Session**：[`session-progress`](skills/session-progress/SKILL.md) (手動) · [`session-retro`](skills/session-retro/SKILL.md) (手動)
+**Session**：[`session-progress`](skills/session-progress/SKILL.md) (自動) · [`session-retro`](skills/session-retro/SKILL.md) (手動)
 
-**Docs & Utils**：[`technical-writing`](skills/technical-writing/SKILL.md) (自動) · [`docs-walkthrough`](skills/docs-walkthrough/SKILL.md) (手動) · [`agent-docs`](skills/agent-docs/SKILL.md) (手動) · [`wizard`](skills/wizard/SKILL.md) (手動) · [`ask-me`](skills/ask-me/SKILL.md) (手動)
+**Docs & Utils**：[`technical-writing`](skills/technical-writing/SKILL.md) (自動) · [`docs-walkthrough`](skills/docs-walkthrough/SKILL.md) (自動) · [`agent-docs`](skills/agent-docs/SKILL.md) (手動) · [`wizard`](skills/wizard/SKILL.md) (手動) · [`ask-me`](skills/ask-me/SKILL.md) (手動)
 
 </details>
 
@@ -77,4 +77,4 @@ node skills/session-progress/scripts/state.mts --can-deliver T-4
 npm install && npm test
 ```
 
-[CHANGELOG](CHANGELOG.md) · [CREDITS](CREDITS.md) · [Harness Adapters](docs/harness/antigravity.md)
+[CHANGELOG](CHANGELOG.md) · [CREDITS](CREDITS.md) · [Harness Adapters](skills/setup-repo/references/harness/antigravity.md)

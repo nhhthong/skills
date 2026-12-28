@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Setup Repo
 
-Scaffold the per-repo configuration the engineering skills assume: **Storage** (`in-repo` | `private`), **Delivery** (`commit` | `pr`), **Issue tracker**, **Domain docs**, **Mode** (`micromanagement` | `empowerment`), **Naming**, **Subagents**, and role-based **Models** (`fast` | `strong` | `inherit`, mapped per `docs/harness/`).
+Scaffold the per-repo configuration the engineering skills assume: **Storage** (`in-repo` | `private`), **Delivery** (`commit` | `pr`), **Issue tracker**, **Domain docs**, **Mode** (`micromanagement` | `empowerment`), **Naming**, **Subagents**, and role-based **Models** (`fast` | `strong` | `inherit`, mapped per `setup-repo/references/harness/`).
 
 Storage and delivery are independent. Explore first, confirm with the user, then write.
 
@@ -46,4 +46,5 @@ Show the user a complete draft before writing:
 - Under `Mode: empowerment` + `in-repo`, commit the setup files; otherwise print the commit command.
 - Tell the user config lives in `docs/agents/*.md` (linked from `AGENTS.md` / `CLAUDE.md`) or `.work/config.md` and can be edited directly.
 - Next steps: `setup-verify` (app/formal verification skill), `clarify-grill` (no source yet), `plan-spec` (requirement doc), or `implement-ticket` (ticket in hand).
-- Upgrading an existing `v2.x` repo: run `node <skills>/setup-repo/scripts/migrate-v3.mts` (dry-run), then pass `--apply` to upgrade config, ticket headers, snapshot refs, and `.gitignore`.
+- Upgrading an existing `v2.x` repo: from the repo root run `node <skills>/setup-repo/scripts/migrate-v3.mts` (dry-run) and show the user every `[warn]` line. Then pass `--apply`. It refuses while a reviewed ticket is not delivered: deliver that ticket first, or ask the user before adding `--accept-stale-reviews`. Never write the `Mode` line for them.
+- Host differences (how to start a skill, spawn a subagent, map model roles): [Antigravity](references/harness/antigravity.md), [Claude Code](references/harness/claude-code.md), [Codex](references/harness/codex.md).

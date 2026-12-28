@@ -45,6 +45,8 @@ const makeLegacyRepo = (mode: 'in-repo' | 'private') => {
 
 test('migrate-v3 dry-run makes no writes, --apply migrates config, tickets, gitignore, notes, and pins refs idempotently', () => {
   const { root, git, tree } = makeLegacyRepo('in-repo');
+  const v2Test = readFileSync(join(root, '.work/tickets/e1/02-T-2-b.md'), 'utf8').replace('## Result', '## Test plan (added by /dev:implement-ticket)\n\nSeams: GET /a\n\n## Result');
+  writeFileSync(join(root, '.work/tickets/e1/02-T-2-b.md'), v2Test);
   const dry = migrateV3(root, { apply: false });
   assert.ok(dry.changes.length >= 4);
   assert.equal(dry.pinnedRefs.length, 1);
@@ -54,10 +56,12 @@ test('migrate-v3 dry-run makes no writes, --apply migrates config, tickets, giti
   assert.equal(applied.applied, true);
 
   const wf = readFileSync(join(root, 'docs/agents/workflow.md'), 'utf8');
-  assert.match(wf, /\*\*Mode\*\*: `empowerment`/);
+  assert.doesNotMatch(wf, /empowerment/, 'the script never chooses the Mode');
+  assert.ok(applied.warnings.some((w) => w.includes('No Mode line')));
   assert.match(wf, /explore fast; review strong/);
   assert.match(wf, /implement-epic and review-code/);
-  assert.doesNotMatch(wf, /\/dev:|dev:|Git writes/);
+  assert.doesNotMatch(wf, /\/dev:|dev:/);
+  assert.match(readFileSync(join(root, '.work/tickets/e1/02-T-2-b.md'), 'utf8'), /^## Test plan$/m);
 
   assert.match(readFileSync(join(root, '.gitignore'), 'utf8'), /\.work\/proof\//);
   const t1 = readFileSync(join(root, '.work/tickets/e1/01-T-1-a.md'), 'utf8');

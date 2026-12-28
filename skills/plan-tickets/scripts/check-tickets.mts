@@ -66,11 +66,12 @@ export const metaBlock = (text: string): string => {
   return (stop === -1 ? lines : lines.slice(0, stop)).join('\n');
 };
 
-// The body of an exact `## <name>` section, fence-aware and without prefix collisions (e.g. `## Result format` != `## Result`).
+// The body of a `## <name>` section, fence-aware and without prefix collisions (e.g. `## Result format` != `## Result`).
+// A note in parentheses after the name is allowed: the v2 template wrote `## Test plan (added by /dev:implement-ticket)`.
 export const section = (text: string, name: string): string => {
   const raw = text.split(/\r?\n/);
   const clean = stripFences(text).split('\n');
-  const re = new RegExp(`^## ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
+  const re = new RegExp(`^## ${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s*\\([^)]*\\))?\\s*$`, 'i');
   const start = clean.findIndex((l) => re.test(l));
   if (start === -1) return '';
   const end = clean.findIndex((l, i) => i > start && /^## /.test(l));
@@ -87,6 +88,12 @@ const ID = /[A-Za-z][A-Za-z0-9]*-\d+/;
 const FILE = new RegExp(`^(?:(\\d{2})([a-z])?-)?(${ID.source})-[a-z0-9-]+\\.md$`);
 const IDS = new RegExp(`${ID.source}|#\\d+`, 'g');
 const NONE = /^none\b/i;
+
+/** A blocker that lives on a tracker (`#12`, `GH-12`, `GL-12`) and has no ticket file here: its state is read there. */
+export const isTrackerRef = (id: string): boolean => /^(?:#|G[HL]-)\d+$/i.test(id);
+
+/** A decided requirement that needs no ticket: `✅ (already built, <where>)` or `✅ (descoped, D-n)`. */
+export const needsNoTicket = (status: string): boolean => /\(\s*(?:already built|descoped)\b/i.test(status);
 
 export const header = (text: string, name: string): string | undefined =>
   text.match(new RegExp(`^\\*\\*${name}:\\*\\*[ \\t]*(.*)$`, 'm'))?.[1].trim();
@@ -154,7 +161,7 @@ export const readFullSpec = (text: string): { stories: { code: string; text: str
   }
   const stories = section(text, 'User stories').split(/\r?\n/).flatMap((l) => {
     const m = l.match(/^\s*(?:[-*]\s+)?(?:\*\*)?(R\d+\.\d+)\b[.:]?(?:\*\*)?\s*(.*)$/);
-    return m ? [{ code: m[1], text: m[2].trim(), status: held.has(m[1]) ? '⚠️ open point' : '✅' }] : [];
+    return m ? [{ code: m[1], text: m[2].trim(), status: held.has(m[1]) ? '⚠️ open point' : needsNoTicket(m[2]) ? `✅ ${m[2].match(/\(\s*(?:already built|descoped)[^)]*\)?/i)![0]}` : '✅' }] : [];
   });
   return { stories, points };
 };
@@ -292,8 +299,8 @@ export const checkTickets = (dir: string, opts: Options = {}): string[] => {
 
   for (const t of tickets.filter(inScope)) {
     for (const b of t.blockedBy) {
-      if (b.startsWith('#')) continue;
       const bt = byId.get(b);
+      if (!bt && isTrackerRef(b)) continue;
       if (b === t.id) problems.push(`${t.file}: blocked by itself`);
       else if (!bt) problems.push(`${t.file}: blocked by ${b}, which has no ticket file`);
       else if (live(t) && !live(bt)) problems.push(`${t.file}: blocked by ${b}, which is dropped`);
@@ -306,10 +313,10 @@ export const checkTickets = (dir: string, opts: Options = {}): string[] => {
       const status = spec.get(c);
       if (status === undefined) problems.push(`${t.file}: requirement ${c} is not in the spec index`);
       else if (t.type !== 'spike' && marker(status) === '⚠️') {
-        // A `#n` blocker lives on another tracker; a local spike must cover this open requirement (or have no specific requirement).
+        // A tracker blocker with no file here cannot be checked; a local spike must cover this open requirement (or have no specific requirement).
         const spike = [...blockers(t)].some((b) => {
-          if (b.startsWith('#')) return true;
           const bt = byId.get(b);
+          if (!bt && isTrackerRef(b)) return true;
           return bt?.type === 'spike' && (!bt.requirements.length || bt.requirements.includes(c));
         });
         if (!spike) problems.push(`${t.file}: needs open requirement ${c} (${status}) but no spike blocks it`);

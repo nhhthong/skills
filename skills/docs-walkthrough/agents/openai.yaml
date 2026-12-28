@@ -2,4 +2,4 @@ interface:
   display_name: "Docs Walkthrough"
   short_description: "Write a five-minute walkthrough with Mermaid diagrams"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

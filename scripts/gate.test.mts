@@ -30,7 +30,7 @@ const repo = () => {
   const review = () => {
     set('Review', 'subagents: Standards, Spec, Impact, Adversary');
     set('Reviewed', codeTree(root)!);
-    writeFileSync(join(root, '.work/reviews/T-1.md'), '# Review T-1\n');
+    writeFileSync(join(root, '.work/reviews/T-1.md'), `# Review T-1\n\n- **Snapshot:** ${codeTree(root)}\n`);
   };
   return { root, file, work: join(root, '.work'), git, set, review };
 };
@@ -52,7 +52,7 @@ test('gate: code edited after the review is refused, and a committed ticket can 
   review();
   assert.equal(deliveryProblem(work, 'T-1'), undefined);
   appendFileSync(join(root, 'feature.js'), 'fix\n');
-  assert.match(deliveryProblem(work, 'T-1')!, /changed after the review.*Fixes after a review/);
+  assert.match(deliveryProblem(work, 'T-1')!, /changed after the review.*fix-recheck/);
   set('Status', 'done');
   assert.match(deliveryProblem(work, 'T-1')!, /changed after the review/, 'the status does not switch the check off');
   review();

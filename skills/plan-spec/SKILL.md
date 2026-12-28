@@ -1,8 +1,9 @@
 ---
 name: plan-spec
-description: "Turn a requirement doc, roadmap, or conversation into a spec index or full spec."
-disable-model-invocation: true
+description: "Turn a requirement doc, roadmap or conversation into an indexed spec of requirement codes, or a full spec. Starts on request, or on its own under empowerment mode."
 ---
+
+**Who starts this.** The user asks for it, or `Mode` in `workflow.md` is `empowerment` and work has reached this step. Otherwise name the command and stop.
 
 Synthesize the source and codebase understanding into a spec. Do NOT interview the user; record gaps as open points.
 

@@ -1,7 +1,6 @@
 ---
 name: explore-prototype
-description: Build a throwaway logic, UI, or CLI spike prototype to answer a design question.
-disable-model-invocation: true
+description: "Build a throwaway logic, UI, or CLI spike prototype to answer a design question. Use when only a run or a look can settle it."
 ---
 
 # Explore Prototype

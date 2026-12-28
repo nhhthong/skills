@@ -15,10 +15,10 @@
 //
 // `--branch <name>` with --can-deliver, --review-plan or --snapshot: refuse unless the checkout is on that branch.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { headOf, isMain, metaBlock, readFullSpecs, readTickets, stripFences, type Ticket } from '../../plan-tickets/scripts/check-tickets.mts';
+import { headOf, isMain, isTrackerRef, metaBlock, needsNoTicket, readFullSpecs, readTickets, stripFences, type Ticket } from '../../plan-tickets/scripts/check-tickets.mts';
 import { flowGaps, header, proofOf, section, specGaps, STEPS, stepOf, type Gap, type Note, type Step } from './flow.mts';
 import { containedOf, isSpike, isTyped, modeOf, notRunReason, requiredAxes, reviewProblem, tierOf } from './review-line.mts';
 
@@ -73,15 +73,25 @@ export const readRequirements = (spec: string): Row[] => {
   return rows;
 };
 
+// Node keeps 1 MiB of output by default, which `git ls-files` passes at some ten thousand files.
+const MAX_OUTPUT = 1 << 28;
+
 const git = (cwd: string, ...args: string[]): string => {
   try {
-    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: MAX_OUTPUT, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
     return '';
   }
 };
 
 const safeRefPart = (id: string): string => id.replace(/[^A-Za-z0-9._-]/g, '_');
+
+// The work dir as git names it: its path from the git root, also when `work` was reached through a symlink.
+const workInGit = (gitRoot: string, work: string): string => {
+  const full = resolve(work);
+  const parent = existsSync(dirname(full)) ? realpathSync(dirname(full)) : dirname(full);
+  return posix(relative(realpathSync(gitRoot), join(parent, basename(full))));
+};
 
 // The git tree of the code as it stands, new files included, the work dir left out. Undefined only outside a git repo;
 // inside one, throws if files are hidden via assume-unchanged/skip-worktree, submodules are dirty, or symlinks point into work dir.
@@ -90,7 +100,9 @@ export const codeTree = (root: string, work?: string, pinId?: string): string | 
   const index = git(root, 'rev-parse', '--git-path', 'index');
   if (!index || !gitRoot) return undefined;
 
-  const hidden = git(gitRoot, 'ls-files', '-v').split(/\r?\n/).filter((l) => /^[a-zS] /.test(l));
+  // Lower case is assume-unchanged. `S` alone is skip-worktree: a sparse checkout sets it on every file it leaves out,
+  // so it hides an edit only when the file is on disk.
+  const hidden = git(gitRoot, 'ls-files', '-v', '-z').split('\0').filter((l) => /^[a-z] /.test(l) || (/^S /.test(l) && existsSync(join(gitRoot, l.slice(2)))));
   if (hidden.length) {
     throw new Error(`git cannot snapshot the code: files marked assume-unchanged or skip-worktree (${hidden.slice(0, 3).map((l) => l.slice(2)).join(', ')})`);
   }
@@ -99,13 +111,13 @@ export const codeTree = (root: string, work?: string, pinId?: string): string | 
     if (dirtySubs.length) throw new Error('git cannot snapshot the code: a git submodule has uncommitted changes');
   }
 
-  const relWork = work ? posix(relative(gitRoot, resolve(work))) : '.work';
+  const relWork = work ? workInGit(gitRoot, work) : '.work';
   const excludeWork = relWork && relWork !== '.' && !relWork.startsWith('..') ? relWork : undefined;
 
   const dir = mkdtempSync(join(tmpdir(), 'snapshot-'));
   const copy = join(dir, 'index');
   const run = (...args: string[]): string =>
-    execFileSync('git', args, { cwd: gitRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_INDEX_FILE: copy } }).trim();
+    execFileSync('git', args, { cwd: gitRoot, encoding: 'utf8', maxBuffer: MAX_OUTPUT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_INDEX_FILE: copy } }).trim();
   try {
     const real = resolve(root, index);
     if (existsSync(real)) copyFileSync(real, copy);
@@ -113,7 +125,7 @@ export const codeTree = (root: string, work?: string, pinId?: string): string | 
     if (excludeWork) run('rm', '-r', '-q', '-f', '--cached', '--ignore-unmatch', '--', excludeWork);
     // Reject tracked symlinks pointing into the excluded work directory.
     if (excludeWork) {
-      const symlinks = run('ls-files', '-s').split(/\r?\n/).filter((l) => l.startsWith('120000 '));
+      const symlinks = run('ls-files', '-s', '-z').split('\0').filter((l) => l.startsWith('120000 '));
       for (const line of symlinks) {
         const p = line.split('\t')[1];
         if (!p) continue;
@@ -157,7 +169,7 @@ const snapshotProblem = (root: string, work: string, text: string): string | und
   const reviewed = header(meta, 'Reviewed');
   if (!/^[0-9a-f]{40,64}$/.test(reviewed)) return 'no **Reviewed:** line with the id `--snapshot` printed for the code the review read: review it again';
   if (reviewed === now) return undefined;
-  const again = review === 'self' ? 'read that change yourself and write the new id' : 'have it read as "Fixes after a review" in review-code says; never just replace the id';
+  const again = review === 'self' ? 'read that change yourself and write the new id' : 'have it read as the fix-recheck playbook of review-code says; never just replace the id';
   return `the code changed after the review. See it with \`git diff ${reviewed} ${now}\`, then ${again}. A file that is not part of the work belongs in .gitignore`;
 };
 
@@ -200,7 +212,36 @@ export const branchProblem = (root: string, branch: string | undefined): string 
 const marker = (status: string): string => status.match(/✅|⚠️|❌/)?.[0] ?? '';
 
 const blockersOf = (t: Ticket, byId: Map<string, Ticket>): string[] =>
-  t.blockedBy.filter((b) => !b.startsWith('#') && byId.get(b)?.status !== 'done' && byId.get(b)?.status !== 'dropped');
+  t.blockedBy.filter((b) => (byId.has(b) || !isTrackerRef(b)) && byId.get(b)?.status !== 'done' && byId.get(b)?.status !== 'dropped');
+
+// Blockers only the tracker knows about. They cannot be read here, so they are named instead of blocking for good.
+const trackerBlockers = (t: Ticket, byId: Map<string, Ticket>): string[] => t.blockedBy.filter((b) => isTrackerRef(b) && !byId.has(b));
+
+const BRANCH_STATUSES = ['in-progress', 'in-review', 'done'];
+type Elsewhere = { status: string; branch: string };
+
+// With `in-repo` storage and one branch per ticket, a delivered ticket still says `ready` on every other branch until its PR
+// is merged. So read the status each unmerged branch records, and take the furthest one.
+const statusOnBranches = (root: string, work: string, tickets: Ticket[]): Map<string, Elsewhere> => {
+  const out = new Map<string, Elsewhere>();
+  const gitRoot = git(root, 'rev-parse', '--show-toplevel');
+  if (!gitRoot || !tickets.length) return out;
+  const refs = git(gitRoot, 'for-each-ref', '--no-merged', 'HEAD', '--sort=-committerdate', '--count=50', '--format=%(refname)', 'refs/heads', 'refs/remotes').split('\n').filter(Boolean);
+  if (!refs.length) return out;
+  const dir = `${workInGit(gitRoot, work)}/tickets`;
+  const byPath = new Map(tickets.map((t) => [`${dir}/${posix(relative(join(work, 'tickets'), t.file))}`, t]));
+  for (const line of git(gitRoot, 'grep', '-z', '-E', '^\\*\\*Status:\\*\\*', ...refs, '--', dir).split('\n')) {
+    const [where, text] = line.split('\0');
+    if (text === undefined) continue;
+    const at = where.indexOf(':');
+    const ticket = byPath.get(where.slice(at + 1));
+    const status = text.replace(/^\*\*Status:\*\*/, '').trim();
+    const rank = BRANCH_STATUSES.indexOf(status);
+    if (!ticket || ticket.status === 'dropped' || rank <= BRANCH_STATUSES.indexOf(ticket.status) || rank <= BRANCH_STATUSES.indexOf(out.get(ticket.id)?.status ?? '')) continue;
+    out.set(ticket.id, { status, branch: where.slice(0, at).replace(/^refs\/(?:heads|remotes)\//, '') });
+  }
+  return out;
+};
 
 const label = (t: Ticket, root: string): string => `${t.id} ${title(readFileSync(t.file, 'utf8'))} (${relative(root, t.file)})`;
 
@@ -272,9 +313,14 @@ export const overview = (work: string): string => {
   };
   list('In progress', active.map(working));
   list('In review, close once the commit is merged', inReview.map(working));
-  const ready = tickets.filter((t) => t.status === 'ready');
-  const frontier = ready.filter((t) => blockersOf(t, byId).length === 0);
-  list('Ready', frontier.map((t) => label(t, root)));
+  const elsewhere = statusOnBranches(root, work, tickets);
+  const ready = tickets.filter((t) => t.status === 'ready' && !elsewhere.has(t.id));
+  // A ticket that also waits on a tracker issue comes after those that wait on nothing.
+  const unblocked = ready.filter((t) => blockersOf(t, byId).length === 0);
+  const frontier = [...unblocked.filter((t) => !trackerBlockers(t, byId).length), ...unblocked.filter((t) => trackerBlockers(t, byId).length)];
+  const verifyFirst = (t: Ticket): string => (trackerBlockers(t, byId).length ? ` · first check on the tracker that ${trackerBlockers(t, byId).join(', ')} is closed` : '');
+  list('On another branch, do not start again', tickets.filter((t) => elsewhere.has(t.id)).map((t) => `${label(t, root)} · ${elsewhere.get(t.id)!.status} on ${elsewhere.get(t.id)!.branch}`));
+  list('Ready', frontier.map((t) => `${label(t, root)}${verifyFirst(t)}`));
   list('Blocked', ready.filter((t) => blockersOf(t, byId).length).map((t) => `${t.id} by ${blockersOf(t, byId).map((b) => `${b} (${byId.get(b)?.status ?? 'no file'})`).join(', ')}`));
   list('Waiting on an outside answer', tickets.filter((t) => t.status === 'waiting').map((t) => label(t, root)));
 
@@ -282,7 +328,7 @@ export const overview = (work: string): string => {
   const rows = requirementRows(work);
   // Spikes do not satisfy requirement coverage; metrics (`M<n>`) are verified by benchmarks, not cut into tickets.
   const ticketed = new Set(tickets.filter((t) => t.status !== 'dropped' && t.type !== 'spike').flatMap((t) => t.requirements));
-  const uncut = rows.filter((r) => /^R\d+\.\d+$/.test(r.code) && marker(r.status) === '✅' && !ticketed.has(r.code)).map((r) => r.code);
+  const uncut = rows.filter((r) => /^R\d+\.\d+$/.test(r.code) && marker(r.status) === '✅' && !needsNoTicket(r.status) && !ticketed.has(r.code)).map((r) => r.code);
   if (uncut.length) out.push('', `Decided, no ticket yet: ${uncut.join(' ')}`);
   list('Open requirements', rows.filter((r) => marker(r.status) !== '✅' && marker(r.status) !== '').map((r) => `${r.code} ${r.status}: ${r.where}`));
   const points = section(spec, 'Open points').split('\n').filter((l) => /⚠️|❌/.test(l)).map((l) => l.replace(/^[-*]\s*/, '')).concat(full.points);
@@ -314,7 +360,7 @@ export const overview = (work: string): string => {
     }
     const rawHashBlockers = t.blockedBy.filter((b) => b.startsWith('#'));
     if (rawHashBlockers.length && t.status === 'ready') {
-      wrong.push(`${t.id} lists raw tracker blocker ${rawHashBlockers.join(', ')} (use GH-<n> / GL-<n> or verify on tracker before starting)`);
+      wrong.push(`${t.id} lists raw tracker blocker ${rawHashBlockers.join(', ')} (write it as GH-<n> or GL-<n>, and check on the tracker that it is closed before starting)`);
     }
   }
   if (unreviewed.length) {
@@ -328,11 +374,12 @@ export const overview = (work: string): string => {
   const halted = haltedIn(work, tickets);
   const next = halted.length ? stopLine(halted)
     : active[0] ? `implement-ticket ${active[0].id} (resume at Step: ${header(metaBlock(readFileSync(active[0].file, 'utf8')), 'Step') || 'none'})`
-    : frontier[0] ? `implement-ticket ${frontier[0].id}`
+    : frontier[0] ? `implement-ticket ${frontier[0].id}${verifyFirst(frontier[0]).replace(/^ · (.*)$/, ' ($1)')}`
     : inReview[0] ? `implement-ticket ${inReview[0].id} (in review: close it once its commit is merged)`
     : uncut.length ? 'plan-tickets (decided requirements have no ticket)'
     : uncutEpics.length ? 'plan-tickets (an epic is not cut yet)'
     : points.length ? 'nothing left to work: what remains waits on the open points above, each owed by the person it names'
+    : elsewhere.size ? `nothing to start here: ${[...elsewhere].map(([id, e]) => `${id} is ${e.status} on ${e.branch}`).join(', ')}`
     : tickets.length ? 'nothing left to work' : 'plan-spec or plan-tickets';
   out.push('', `Next: ${next}`);
   return out.join('\n');
@@ -351,11 +398,13 @@ export const brief = (work: string, id: string): string | undefined => {
   const out: string[] = [`# ${t.id}: ${title(text)}`, `File: ${relative(root, t.file)} · Epic: ${t.epic}`];
   const halted = haltedIn(work, tickets);
   if (halted.length) out.push(`STOP: work is ${stopLine(halted)}`);
+  const other = statusOnBranches(root, work, tickets).get(t.id);
+  if (other) out.push(`STOP: ${t.id} is already ${other.status} on ${other.branch}. Work on that branch, or wait for its merge; do not build it again here`);
   for (const h of ['Type', 'Parent', 'Tracker', 'Requirements', 'Status', 'Step', 'Base', 'Baseline', 'New infrastructure', 'Files', 'Proof', 'Tier', 'Contained', 'Review', 'Reviewed']) {
     const v = header(meta, h);
     if (v) out.push(`${h}: ${v}`);
   }
-  out.push(`Blocked by: ${t.blockedBy.length ? t.blockedBy.map((b) => `${b} (${byId.get(b)?.status ?? 'no file'})`).join(', ') : 'nothing'}`);
+  out.push(`Blocked by: ${t.blockedBy.length ? t.blockedBy.map((b) => `${b} (${byId.get(b)?.status ?? (isTrackerRef(b) ? 'on the tracker: check that it is closed' : 'no file')})`).join(', ') : 'nothing'}`);
   const what = head.match(/^\*\*What to build:\*\*[ \t]*(.*)$/m)?.[1];
   if (what) out.push('', `What to build: ${what}`);
   const criteria = head.split('\n').filter((l) => /^\s*- \[[ xX]\]/.test(l));
@@ -436,6 +485,8 @@ export const nextStep = (work: string, id: string): { ok: true; text: string } |
     'Exit artifacts before advancing:',
     ...hint.exit.map((e) => `  - ${e}`),
   ];
+  const warning = step === 'review' || step === 'deliver' ? sensitiveWarning(root, work, text) : undefined;
+  if (warning) lines.push(warning);
   return { ok: true, text: lines.join('\n') };
 };
 
@@ -448,7 +499,7 @@ const IGNORED_SENSITIVE_PATHS: RegExp[] = [
   /(?:^|\/)(?:__tests__|__mocks__|__fixtures__|tests?|specs?|fixtures?|mocks?|e2e|\.storybook|stories)\//i,
   /\.(?:test|spec|e2e|cy|stories|mock|fixture|snap)\.[^/]+$/i,
   /\.(?:css|scss|sass|less|styl|pcss|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|eot)$/i,
-  /(?:^|\/)(?:design[-_]?tokens?|tokens?)\.(?:json|ya?ml|[cm]?[jt]s|css)$/i,
+  /(?:^|\/)design[-_]?tokens?\.(?:json|ya?ml|[cm]?[jt]s|css)$/i,
   /(?:^|\/)(?:vite|vitest|jest|playwright|cypress|webpack|rollup|tsup|esbuild|tailwind|postcss|eslint|prettier|stylelint)\.config\.[^/]+$/i,
   /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/i,
   /(?:^|\/)\.env\.(?:example|sample|template|defaults)$/i,
@@ -462,8 +513,9 @@ const SENSITIVE_PATH_RULES: Array<{ category: string; pattern: RegExp }> = [
   {
     category: 'auth/access',
     pattern: seg([
-      'auth', 'authn', 'authz', 'oauth2?', 'oidc', 'saml', 'sso', 'jwt',
+      'auth', 'authn', 'authz', 'authenticat\\w*', 'authoriz\\w*', 'oauth2?', 'oidc', 'saml', 'sso', 'jwt',
       'rbac', 'acl', 'rls', 'iam', 'csrf', 'cors', 'permissions?', 'webhooks?',
+      '(?:access|refresh|auth|bearer|session|id)[-_]?tokens?', 'passwords?',
       '(?:auth|cookie|login|jwt)[-_]?sessions?',
       'sessions?[-_](?:store|manager|verify|cookie)',
       '(?:rls|iam|access|security|authz)[-_]?polic(?:y|ies)',
@@ -518,14 +570,52 @@ const SENSITIVE_PATH_RULES: Array<{ category: string; pattern: RegExp }> = [
   },
 ];
 
+// `userAuth.ts` and `OAuthClient.ts` name the same things as `user-auth.ts` and `oauth-client.ts`, so test each spelling.
+const spellings = (path: string): string[] => {
+  const words = path.replace(/([a-z0-9])([A-Z])/g, '$1-$2');
+  return [path, words, words.replace(/([A-Z]+)([A-Z][a-z])/g, '$1-$2')];
+};
+
 export const sensitivePathWarnings = (paths: string[]): Array<{ path: string; categories: string[] }> =>
   paths
     .map(posix)
     .filter((p) => p && !IGNORED_SENSITIVE_PATHS.some((re) => re.test(p)))
     .flatMap((p) => {
-      const categories = SENSITIVE_PATH_RULES.filter((r) => r.pattern.test(p)).map((r) => r.category);
+      const categories = SENSITIVE_PATH_RULES.filter((r) => spellings(p).some((s) => r.pattern.test(s))).map((r) => r.category);
       return categories.length ? [{ path: p, categories }] : [];
     });
+
+const baseOf = (root: string, text: string): string | undefined => {
+  const base = header(metaBlock(text), 'Base').replace(/`/g, '').match(/^[0-9a-f]{7,64}\b/)?.[0];
+  return base && git(root, 'rev-parse', '--verify', '--quiet', `${base}^{commit}`) ? base : undefined;
+};
+
+// Pathspecs start at the git root: the snapshot covers the whole repo, also when the work dir sits in one package of it.
+const quote = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
+const codeOnly = (root: string, work: string): string[] => {
+  const dir = workInGit(git(root, 'rev-parse', '--show-toplevel'), work);
+  return [':(top)', ...(dir.startsWith('..') ? [] : [`:(top,exclude)${dir}`])];
+};
+const LOCKFILES = ['*-lock.json', '*.lock', '*go.sum'];
+
+// A `check` or `light` ticket whose diff touches auth, money or stored data was probably planned too low.
+const sensitiveWarning = (root: string, work: string, text: string, tree?: string): string | undefined => {
+  const tier = tierOf(text);
+  const base = baseOf(root, text);
+  if (!tier || tier === 'full' || !base) return undefined;
+  let now = tree;
+  try {
+    now ??= codeTree(root, work);
+  } catch {
+    return undefined;
+  }
+  if (!now) return undefined;
+  const changed = git(root, 'diff', '--name-only', '-z', base, now, '--', ...codeOnly(root, work)).split('\0').filter(Boolean);
+  const hits = sensitivePathWarnings(changed);
+  return hits.length
+    ? `Warning: Tier ${tier} touches sensitive paths (${hits.map((s) => `${s.path} [${s.categories.join(', ')}]`).join('; ')}) — verify if Tier: full is needed`
+    : undefined;
+};
 
 // Computes deterministic review plan: pins snapshot ref, lists required axes, diff command, prompt paths, and findings file.
 export const reviewPlan = (work: string, id: string, branch?: string): { ok: true; text: string } | { ok: false; error: string } => {
@@ -540,45 +630,38 @@ export const reviewPlan = (work: string, id: string, branch?: string): { ok: tru
   const contained = containedOf(text);
   const axes = requiredAxes({ tier, contained });
   const adversaries = tier === 'full' ? (contained ? 1 : 2) : 0;
-  const base = header(meta, 'Base').replace(/`/g, '').trim();
-  if (!base) return { ok: false, error: `${one.ticket.id}: **Base:** is empty (record the base commit before running --review-plan)` };
+  const written = header(meta, 'Base');
+  if (!written) return { ok: false, error: `${one.ticket.id}: **Base:** is empty (record the base commit before running --review-plan)` };
+  const base = baseOf(root, text);
+  if (!base) return { ok: false, error: `${one.ticket.id}: **Base:** is "${written}", which is not a commit of this repository` };
   let snapshot: string | undefined;
   try {
     snapshot = codeTree(root, work, one.ticket.id);
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
+  if (!snapshot) return { ok: false, error: 'no snapshot: this is not a git repository' };
   const skillsRoot = resolve(import.meta.dirname, '../..');
   const reviewRefs = join(skillsRoot, 'review-code/references');
-  const excludes = "':(exclude).work' ':(exclude)*-lock.json' ':(exclude)*.lock' ':(exclude)go.sum'";
+  const paths = [...codeOnly(root, work), ...LOCKFILES.map((p) => `:(top,exclude)${p}`)].map(quote).join(' ');
   const cfg = configText(root, work);
   const lines = [
     `Ticket: ${one.ticket.id} (${relative(root, one.ticket.file)})`,
     `Tier: ${tier} · Contained: ${contained ? 'yes' : 'no'}`,
     `Axes: ${axes.join(', ')} · Adversaries: ${adversaries}`,
-    `Snapshot: ${snapshot ?? 'none'} (pinned at refs/work/snapshots/${safeRefPart(one.ticket.id)})`,
+    `Snapshot: ${snapshot} (pinned at refs/work/snapshots/${safeRefPart(one.ticket.id)})`,
     `Base: ${base}`,
-    `DiffCmd: git diff ${base} ${snapshot ?? ''} -- . ${excludes}`.replace(/\s+/g, ' '),
+    `DiffCmd: git diff ${base} ${snapshot} -- ${paths}`,
     `FindingsFile: ${posix(join(relative(root, resolve(work)) || '.work', 'reviews', `${one.ticket.id}.md`))}`,
     `Subagents: ${configValue(cfg, 'Subagents')} · Models: ${configValue(cfg, 'Models')}`,
     `PromptsDir: ${reviewRefs}`,
-    `WorkerContract: ${resolve(skillsRoot, '../shared/worker.md')}`,
+    `WorkerContract: ${join(reviewRefs, 'worker.md')}`,
   ];
-  if (snapshot) {
-    const lockStat = git(root, 'diff', '--stat', base, snapshot, '--', '*-lock.json', '*.lock', 'go.sum').trim();
-    if (lockStat) lines.push(`LockfilesChanged: ${lockStat.split(/\r?\n/).pop()?.trim() ?? lockStat}`);
-    if (tier !== 'full') {
-      const changed = git(root, 'diff', '--name-only', base, snapshot, '--', '.', ':(exclude).work')
-        .split(/\r?\n/)
-        .filter(Boolean);
-      const sensitive = sensitivePathWarnings(changed);
-      if (sensitive.length) {
-        lines.push(
-          `Warning: Tier ${tier} touches sensitive paths (${sensitive.map((s) => `${s.path} [${s.categories.join(', ')}]`).join('; ')}) — verify if Tier: full is needed`,
-        );
-      }
-    }
-  }
+  const lockfiles = ['--', ...LOCKFILES.map((p) => `:(top)${p}`)];
+  const lockStat = git(root, 'diff', '--stat', base, snapshot, ...lockfiles);
+  if (lockStat) lines.push(`LockfilesChanged: ${lockStat.split(/\r?\n/).pop()?.trim()} (left out of DiffCmd; read with: git diff ${base} ${snapshot} ${lockfiles.map((p) => (p === '--' ? p : quote(p))).join(' ')})`);
+  const warning = sensitiveWarning(root, work, text, snapshot);
+  if (warning) lines.push(warning);
   return { ok: true, text: lines.join('\n') };
 };
 
@@ -594,11 +677,14 @@ export const deliveryProblem = (work: string, id: string | undefined, { closing 
   const text = readFileSync(ticket.file, 'utf8');
   const review = reviewProblem({ text, mode: modeOf(configText(root, work)), closing });
   if (review) return review;
-  if (header(metaBlock(text), 'Review').startsWith('subagents: ')) {
+  // The report is checked at delivery. A ticket already delivered, also one from v2 that never had a report, may close without it.
+  if (!closing && header(metaBlock(text), 'Review').startsWith('subagents: ')) {
     const reviewFile = join(work, 'reviews', `${ticket.id}.md`);
-    if (!existsSync(reviewFile)) {
-      return `review artifact missing: expected ${posix(join(relative(root, resolve(work)) || '.work', 'reviews', `${ticket.id}.md`))} (run review-code to write it)`;
-    }
+    const shown = posix(join(relative(root, resolve(work)) || '.work', 'reviews', `${ticket.id}.md`));
+    const reviewed = header(metaBlock(text), 'Reviewed');
+    if (!existsSync(reviewFile)) return `review artifact missing: expected ${shown} (run review-code to write it)`;
+    if (/^[0-9a-f]{40,64}$/.test(reviewed) && !readFileSync(reviewFile, 'utf8').includes(reviewed.slice(0, 7)))
+      return `${shown} does not name the reviewed snapshot ${reviewed.slice(0, 7)}: it is empty or from another review. The Judge of review-code writes it, with its **Snapshot:** line`;
   }
   if (closing) {
     git(root, 'update-ref', '-d', `refs/work/snapshots/${safeRefPart(ticket.id)}`);
@@ -610,6 +696,11 @@ export const deliveryProblem = (work: string, id: string | undefined, { closing 
   if (gaps.length) return `${gaps.length} missing:\n${gaps.map((g) => `  - ${gapLine(g)}`).join('\n')}`;
   if (isSpike(text)) return undefined;
   return proofProblem(root, text) ?? snapshotProblem(root, work, text);
+};
+
+const deliveryWarning = (work: string, id: string | undefined): string | undefined => {
+  const one = oneTicket(work, id);
+  return 'problem' in one ? undefined : sensitiveWarning(dirname(resolve(work)), work, readFileSync(one.ticket.file, 'utf8'));
 };
 
 if (isMain(import.meta.url)) {
@@ -659,6 +750,8 @@ if (isMain(import.meta.url)) {
     work = args[0];
     pinId = args[1];
     args.length = 0;
+  } else if (snapFlag && args.length === 1 && !existsSync(args[0]) && /^[A-Za-z][A-Za-z0-9]*-\d+$/.test(args[0])) {
+    pinId = args.shift(); // `--snapshot T-4`: the id alone, with the default work dir
   } else if (args.length > 0 && !args[0].startsWith('-')) {
     work = args.shift()!;
   }
@@ -696,6 +789,8 @@ if (isMain(import.meta.url)) {
       process.exit(1);
     }
     console.log(`${verb}: ${id}: yes`);
+    const warning = deliverOpt.present ? deliveryWarning(work, id) : undefined;
+    if (warning) console.log(warning);
   } else if (checkOpt.present) {
     const missing = checkProblems(work, checkOpt.value ?? '');
     if (missing.length) {

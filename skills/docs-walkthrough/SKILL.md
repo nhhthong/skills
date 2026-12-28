@@ -1,11 +1,12 @@
 ---
 name: docs-walkthrough
-description: Write a five-minute walkthrough with Mermaid diagrams for a finished ticket or epic.
+description: "Write a five-minute walkthrough with diagrams for a finished ticket or epic. Starts on request, or on its own under empowerment mode."
 argument-hint: "A ticket id, an epic directory, or nothing for the last finished ticket"
-disable-model-invocation: true
 ---
 
 # Docs walkthrough
+
+**Who starts this.** The user asks for it, or `Mode` in `workflow.md` is `empowerment` and work has reached this step. Otherwise name the command and stop.
 
 Turn finished work into a **walkthrough note**: one Markdown file a developer new to this code reads in five minutes to learn what was built, why it is shaped that way, and where it lives. Write in plain, present-tense English following `technical-writing` (explanation type). Every claim traces to a source below; if a section has no source, state that in one line rather than guessing.
 

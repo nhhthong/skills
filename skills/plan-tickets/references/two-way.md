@@ -31,7 +31,7 @@ Add any epic-specific criterion (ordering, backfill, migration window).
 
 ## 2. Fan out
 
-Spawn both subagents in one turn, in the background, each opening with [worker.md](../../../shared/worker.md) and receiving only `brief.md` plus its own output file (`forward.md` or `backward.md`). Neither sees the other's output.
+Spawn both subagents in one turn, in the background, each opening with [worker.md](../../review-code/references/worker.md) and receiving only `brief.md` plus its own output file (`forward.md` or `backward.md`). Neither sees the other's output.
 
 - **Forward:** "Start from the code as it is. Cut the smallest runnable slice toward the goal, then the next one that builds on it, until every requirement in the brief is met."
 - **Backward:** "Start from the end. For each requirement, write the evidence proving it done (command + output, request + response, screen). Ask what must already exist for that proof to pass (data, contract, component, access right, decision) until you reach current code. Group into tickets in build order."

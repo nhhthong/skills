@@ -32,7 +32,7 @@ Every `.md` file inside `skills/<name>/` must be reachable by relative markdown 
 
 Keep skill prose host-agnostic:
 - Never hardcode host-specific slash prefixes (such as `dev:`) inside `skills/`. Refer to other skills by bare name (`explore-how`, `technical-writing`).
-- Put host-specific invocation syntax, installation paths, and plugin manifest rules in `docs/harness/` (`antigravity.md`, `claude-code.md`, `codex.md`).
+- Put host-specific invocation syntax, installation paths, and plugin manifest rules in `setup-repo/references/harness/` (`antigravity.md`, `claude-code.md`, `codex.md`).
 - Keep `SKILL.md` frontmatter and `agents/openai.yaml` synchronized so the same skill folder works across Antigravity, Claude Code, and Codex.
 
 ## Splitting by invocation and router skills

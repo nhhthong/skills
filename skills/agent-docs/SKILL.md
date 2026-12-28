@@ -49,5 +49,5 @@ Place every piece on the lowest rung that still fires reliably:
 Before calling an agent-doc edit done:
 1. Every pointer names its branches without synonyms and stays within budget (`<= 250` chars for skill descriptions).
 2. Every `SKILL.md` stays `<= 80` lines and `<= 6,000` bytes; every leaf `.md` under a skill folder is reachable by relative link from `SKILL.md`.
-3. Zero host-specific command prefixes (such as `dev:`) appear in skill prose; harness differences point to `docs/harness/`.
+3. Zero host-specific command prefixes (such as `dev:`) appear in skill prose; harness differences point to `setup-repo/references/harness/`.
 4. Run the repo's validator (for example `node scripts/check-skills.mts`) and, for high-impact rule edits, run a blinded A/B check per [references/eval.md](references/eval.md).

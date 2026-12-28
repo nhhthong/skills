@@ -4,7 +4,7 @@ Step 4 of [SKILL.md](../SKILL.md) for `Storage: in-repo`: which instruction file
 
 ## Instruction file
 
-Pick the file to edit: if `CLAUDE.md` exists, edit it; else if `AGENTS.md` exists, edit it; if neither exists, ask which to create (or create both if the team uses multiple harnesses — see `docs/harness/`). Never silently replace an existing file. If an `## Agent skills` block already exists, update it in place and preserve edits around it.
+Pick the file to edit: if `CLAUDE.md` exists, edit it; else if `AGENTS.md` exists, edit it; if neither exists, ask which to create (or create both if the team uses multiple harnesses — see `setup-repo/references/harness/`). Never silently replace an existing file. If an `## Agent skills` block already exists, update it in place and preserve edits around it.
 
 ```markdown
 ## Agent skills

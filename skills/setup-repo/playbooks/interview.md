@@ -50,4 +50,4 @@ Whatever the user picks, keep `{ticket_id}` in the title or body so `git log --g
 ## Section G: Subagents and Models
 
 - **Subagents**: under `empowerment`, write `allowed` without asking and show it in the draft. Under `micromanagement`, ask once (`allowed` vs `ask first`); explain that `review-code` requires subagents and subagents use extra tokens. Recommend `allowed`.
-- **Models**: default to role-based tiers (`explore: fast; review: fast; adversary: strong, fast; design: strong, fast; implement: inherit`), mapped to each harness's concrete models per `docs/harness/`. Only ask if the user wants to override specific roles; otherwise show the default line in the draft.
+- **Models**: default to role-based tiers (`explore: fast; review: fast; adversary: strong, fast; design: strong, fast; implement: inherit`), mapped to each harness's concrete models per `setup-repo/references/harness/`. Only ask if the user wants to override specific roles; otherwise show the default line in the draft.

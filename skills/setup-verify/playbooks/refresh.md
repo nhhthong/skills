@@ -20,7 +20,7 @@ Edit only the verify skill's own folder (`SKILL.md`, `features/`, and its helper
 2. **Index.** Read `features/README.md` and list files in `features/`. Fix missing, extra, duplicate, and dead entries.
 3. **Source wave.** Check `Subagents` in `docs/agents/workflow.md` or `.work/config.md`:
    - If `Subagents: ask first`, ask once before spawning subagents; if declined, audit each feature file sequentially yourself.
-   - Otherwise, spawn one read-only subagent per feature file (in one batch), using the `explore` role from `Models` (mapped per `docs/harness/`). Each subagent explains how the feature works from source, flags likely drift with `file:line`, and returns one live verification recipe. Subagents never drive the app and never edit files.
+   - Otherwise, spawn one read-only subagent per feature file (in one batch), using the `explore` role from `Models` (mapped per `setup-repo/references/harness/`). Each subagent explains how the feature works from source, flags likely drift with `file:line`, and returns one live verification recipe. Subagents never drive the app and never edit files.
 4. **Reconcile.** Ensure every feature file has a summary. Merge recipes sharing an app state. Spot-check cited drift. Inspect commits since the skill last changed for unmapped user-facing features (cite source paths before calling one missing).
 5. **Live pass** (required even when source looks clean). Drive every feature at least once yourself, following the skill's launch model (long-lived instance vs fresh CLI session per drive), holding three rules:
    - **Doctor first**: run Doctor before the first drive, on each fresh session, and after any failed/surprising drive. If Doctor cannot see a stuck state, reset or relaunch.

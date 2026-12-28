@@ -4,7 +4,7 @@ Skills in this repository are written in a host-agnostic dialect. When running i
 
 | Concept in skill docs | Claude Code equivalent |
 |---|---|
-| Invoke a skill (`<name>`) | User types `/dev:<name>` (e.g., `/dev:setup-repo`, `/dev:implement-ticket`). Agent loads model-invoked skills via the `Skill` tool with `"dev:<name>"` (user-invoked `type` skills are read directly from disk if needed). |
+| Invoke a skill (`<name>`) | User types `/dev:<name>` (e.g., `/dev:setup-repo`, `/dev:implement-ticket`). Agent loads model-invoked skills via the `Skill` tool with `"dev:<name>"` (`type` skills are started by the user only: name the command and stop; never read `setup-repo` from disk to get around that). |
 | Read a bundled skill file (`playbooks/*.md`, `references/*.md`, `scripts/*`) | `Read` relative to the skill directory (`<skills-dir>/<name>/...`). |
 | Spawn a subagent | `Agent` tool. Honor `Subagents: allowed \| ask first` in `workflow.md` / `.work/config.md`. |
 | Project skills directory (for `setup-verify`) | `.claude/skills/verify-<app>/` (global: `~/.claude/skills/`). |

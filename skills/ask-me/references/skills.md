@@ -15,21 +15,21 @@ One line per skill: what it does and when to use it. `type` means the user invok
 - `explore-decide` (auto): research a technical choice against primary sources and recommend one option.
 - `explore-how` (auto): explain how a part of the codebase works: flow, pieces, locations, and traps.
 - `explore-why` (auto): trace why existing code is shaped the way it is from history, PRs, tickets, and notes.
-- `explore-prototype` (type): build a throwaway prototype to test a state model, API, or UI idea.
+- `explore-prototype` (auto): build a throwaway prototype to test a state model, API, or UI idea.
 
 ## plan
-- `plan-spec` (type): turn a source doc, roadmap, or conversation into an indexed spec of requirement codes.
-- `plan-challenge` (type): stress-test a spec or plan for gaps, edge cases, and hidden assumptions before ticketing.
+- `plan-spec` (auto): turn a source doc, roadmap, or conversation into an indexed spec of requirement codes.
+- `plan-challenge` (auto): stress-test a spec or plan for gaps, edge cases, and hidden assumptions before ticketing.
 - `plan-tickets` (auto): break a spec or plan into epics and tracer-bullet tickets with blocking edges.
 
 ## implement
 - `implement-ticket` (auto): take one ticket from orientation to verified delivery; resumes unfinished work.
-- `implement-epic` (type): implement an epic's ready tickets in sequence or parallel with subagents.
+- `implement-epic` (auto): implement an epic's ready tickets in sequence or parallel with subagents.
 
 ## test & perf
 - `test-plan` (auto): choose the minimum proof a ticket needs before writing code.
 - `test-tdd` (auto): build features or fixes test-first in red-green slices.
-- `test-benchmark` (type): vet a performance measurement before reporting or acting on it.
+- `test-benchmark` (auto): vet a performance measurement before reporting or acting on it.
 - `perf-hillclimb` (type): run an iterative measure-change-verify optimization loop against a benchmark.
 
 ## debug
@@ -41,16 +41,16 @@ One line per skill: what it does and when to use it. `type` means the user invok
 
 ## design
 - `design-deepen` (type): scan the codebase for shallow or tangled modules to deepen and report options.
-- `design-modules` (type): shared vocabulary for designing deep modules, seams, and testable boundaries.
+- `design-modules` (auto): shared vocabulary for designing deep modules, seams, and testable boundaries.
 - `design-types` (auto): TypeScript type discipline (parse at boundaries, branded IDs, exhaustive switches).
 
 ## session
-- `session-progress` (type): report where epics and tickets stand, what is blocked, and what to do next.
+- `session-progress` (auto): report where epics and tickets stand, what is blocked, and what to do next.
 - `session-retro` (type): run a post-session retrospective and propose concrete agent-setup improvements.
 
 ## docs & utils
 - `technical-writing` (auto): write or polish human-facing docs, strip AI tells, or re-pitch unclear prose.
-- `docs-walkthrough` (type): write a five-minute walkthrough with Mermaid diagrams for a finished ticket or epic.
+- `docs-walkthrough` (auto): write a five-minute walkthrough with Mermaid diagrams for a finished ticket or epic.
 - `agent-docs` (type): write or tighten documents agents read (`SKILL.md`, `AGENTS.md`, `CLAUDE.md`).
 - `wizard` (type): generate an interactive Node script walking a human through manual setup or cutover steps.
 - `ask-me` (type): diagnose your situation and recommend which skill(s) to run and in what order.

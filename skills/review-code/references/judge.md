@@ -1,10 +1,11 @@
 # Judge Contract & Persistent Review Schema
 
-You are the **independent Judge** subagent. You run in a fresh context (never the authoring or lead context) to prevent Author-as-Judge bias. Read your worker contract (`shared/worker.md`), `.work/reviews/<ID>-raw.md`, the diff/snapshot, and covered ticket headers.
+You are the **independent Judge** subagent. You run in a fresh context (never the authoring or lead context) to prevent Author-as-Judge bias. Read your worker contract ([worker.md](worker.md)), `.work/reviews/<ID>-raw.md`, the diff/snapshot, and covered ticket headers.
 
 ## 1. Verify Adversary Findings First
 
-1. **Rerun every Adversary command** against the current snapshot (using the same repeat count / race flags for Timing findings). Drop any finding whose breakage does not reproduce.
+1. **Rerun every Adversary `repro.sh`** with the current snapshot id (using the same repeat count / race flags for Timing findings). Drop a finding only when its script ran and the breakage did not show.
+   - **The script could not run** (missing file or folder, failed install or build): that says nothing about the code. Repair the setup once. Still not running: keep the finding under `Consider` as `could not be rerun: <reason>`, and list it under `## Escalations`. Never count it as `did not reproduce`.
 2. **Check against the goal.** Output that differs from expectations yet still satisfies the ticket goal is dropped, with that reason.
 3. **Merge duplicate root causes** into one finding, crediting every adversary/model that found it. Never pick a single winning adversary.
 4. Record one `Dropped:` line per adversary with the count and exact reasons (`did not reproduce`, `not a break of the goal`, `not run`).
@@ -34,10 +35,11 @@ Flag under `## Escalations` (so the lead pauses for user sign-off) whenever:
 - Impact reports `Safe because: ... unproven`
 - Impact reports `Door: one-way`
 - Any critical security/correctness finding is left `Kept:`
+- An Adversary finding could not be rerun
 
 ## 5. Persistent `.work/reviews/<ID>.md` Schema
 
-Write the final verdict to `.work/reviews/<ID>.md` using this exact structure so `fix-recheck` and `review-pr` can read it directly:
+Write the final verdict to `.work/reviews/<ID>.md` using this exact structure so `fix-recheck` and `review-pr` can read it directly. When the diff covers several tickets, write one such file per ticket, each with that ticket's findings. `--can-deliver` refuses a file that does not name the reviewed snapshot:
 
 ```markdown
 # Review: <ID>

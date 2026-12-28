@@ -1,7 +1,6 @@
 ---
 name: design-modules
-description: Shared vocabulary and principles for designing deep modules and clean seams.
-disable-model-invocation: true
+description: "Shared vocabulary for deep modules and clean seams. Use when shaping a module's interface, choosing where a seam goes, or making code testable."
 ---
 
 # Design Modules

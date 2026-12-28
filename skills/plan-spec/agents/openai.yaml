@@ -2,4 +2,4 @@ interface:
   display_name: "Plan Spec"
   short_description: "Turn a source into a spec index or full spec"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

@@ -11,14 +11,14 @@ argument-hint: "A commit, branch, tag, or ticket id"
 1. Set `**Review:** not-run: <quoted reason>` on each covered ticket (keep `Status: in-progress`, `Step: review`).
 2. Tell the user the review did not run, quote the reason, and wait.
 
-This stop holds in both modes and is never answered with `ASK:` under `empowerment`. Only the user's own message waives a review (`**Review:** waived: <their words>`).
+This stop holds in both modes and is never answered with `ASK:` under `empowerment`. Only the user's own message waives a review (`**Review:** waived: <their words>`) or says they did it themselves (`**Review:** by user: <their words>`).
 
 ## 1. Plan & Pin Snapshot
 
 Read repo config (`docs/agents/workflow.md` + `docs/agents/issue-tracker.md`, or `.work/config.md`). If missing, tell the user to run `setup-repo`.
 
 - **With a ticket id:** run `node <skills>/session-progress/scripts/state.mts --review-plan <ID>`. It pins the snapshot ref and prints `Axes`, `Adversaries`, `Base`, `DiffCmd`, `FindingsFile`, `Subagents`, `Models`, `PromptsDir`, and `WorkerContract`.
-- **Without a ticket:** verify `git rev-parse <fixed-point>` and that the diff or untracked list (`git ls-files --others --exclude-standard -- . ':(exclude).work'`) is non-empty, then run `node <skills>/session-progress/scripts/state.mts --snapshot`. Classify scope yourself: if the diff touches auth, money, deletes, two writers on one record, an existing route/schema/stored format/message, or adds/changes a public surface, use the **`full`** row (Standards, Spec, Impact, 2 Adversaries); otherwise **`light`** (Standards, Spec).
+- **Without a ticket:** set what the playbooks need yourself. `Base` = `git merge-base <fixed-point> HEAD` (no fixed point given: the default branch). `Snapshot` = output of `node <skills>/session-progress/scripts/state.mts --snapshot` (no `.work/`: `HEAD`, once the tree is committed). `DiffCmd` = `git diff <Base> <Snapshot> -- ':(top)' ':(exclude).work'`; stop when it is empty. `PromptsDir` = this skill's `references/`. `FindingsFile` = `.work/reviews/ad-hoc.md`, or one `.work/reviews/<ID>.md` per ticket the diff covers. Classify scope yourself: if the diff touches auth, money, deletes, two writers on one record, an existing route/schema/stored format/message, or adds/changes a public surface, use the **`full`** row (Standards, Spec, Impact, 2 Adversaries); otherwise **`light`** (Standards, Spec).
 - **Standalone blast-radius question** ("what could this break"): run the Impact axis directly using [references/impact.md](references/impact.md) (no Standards/Spec/Adversary required unless requested).
 
 ## 2. Check Subagent Permission

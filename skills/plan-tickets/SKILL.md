@@ -4,6 +4,8 @@ description: "Break a plan, spec, or conversation into epics and tracer-bullet t
 argument-hint: "[epic-slug | split <ID> | cancel <ID> | reopen <ID>]"
 ---
 
+**Who starts this.** The user asks for it, or `Mode` in `workflow.md` is `empowerment` and work has reached this step. Otherwise name the command and stop.
+
 Break a plan, spec, or conversation into **tracer-bullet tickets** with explicit blocking edges, or update an existing ticket (`split`, `cancel`, `reopen`).
 
 Read repo config: `docs/agents/issue-tracker.md` and `docs/agents/workflow.md` (via `CLAUDE.md`), or `.work/config.md` when storage is private. If neither exists, tell the user to run `setup-repo`.
