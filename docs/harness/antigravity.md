@@ -8,7 +8,6 @@ Skills in this repository are written in a host-agnostic dialect. When running i
 | Read a bundled skill file (`playbooks/*.md`, `references/*.md`, `scripts/*`) | `get_skill_resources` or `view_file` using the installed skill path (`.agents/skills/<name>/...` or `~/.gemini/antigravity/skills/<name>/...`). |
 | Spawn a subagent | `invoke_subagent` (`TypeName: "research"` for read-only reviewers/explorers, `"self"` when write tools are required). Pass `Model: "inherit"` unless the user requested a specific tier. |
 | Project skills directory (for `setup-verify`) | `.agents/skills/verify-<app>/` (global: `~/.gemini/antigravity/skills/`). |
-| Installed plugins / skills probe (`setup-tools`) | `agy plugin list`, `.agents/skills/`, `~/.gemini/antigravity/skills/`. |
 | Repo instruction entry point | `AGENTS.md` (and `CLAUDE.md` if present). |
 | Model roles (`fast` / `strong` / `inherit`) | `fast` → `flash`, `strong` → `pro`, `inherit` → `inherit` (only override `inherit` when explicitly configured by the user). |
 | Claude-only frontmatter (`paths:`, `argument-hint:`) | Ignored by Antigravity; activation relies on `description`. Keep `type` skill descriptions under ~60 chars because all skills appear in `<skills>`. |

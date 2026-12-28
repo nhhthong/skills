@@ -10,7 +10,7 @@ How the engineering skills consume this repo's domain documentation when explori
 
 In a repo set up with `Storage: private` (see `.work/config.md`), none of these files exist: read the `glossary` notes and `D-n` lines in `.work/notes.md` instead.
 
-If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `clarify-domain` skill (reached via `clarify-grill-docs` and `design-improve`) creates them lazily when terms or decisions actually get resolved.
+If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `clarify-domain` skill (reached via `clarify-grill` and `design-deepen`) creates them lazily when terms or decisions actually get resolved.
 
 ## File structure
 

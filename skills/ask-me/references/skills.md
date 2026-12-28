@@ -4,7 +4,6 @@ One line per skill: what it does and when to use it. `type` means the user invok
 
 ## setup
 - `setup-repo` (type): configure storage, delivery, mode, tracker, and domain docs once per repo.
-- `setup-tools` (type): check installed helper tools and recommend which ones to add for this project.
 - `setup-verify` (type): generate a project skill that drives the real app and captures verification evidence.
 
 ## clarify

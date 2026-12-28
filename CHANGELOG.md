@@ -7,8 +7,8 @@ Built on [Matt Pocock's skills](https://github.com/mattpocock/skills); v2 ideas 
 Leaner skills, hardened gates, host-agnostic harnesses, and empirical plan falsification.
 
 **Breaking / Upgrading from 2.5.0:**
-- **37 → 32 skills** (`27 → 14` auto-invoked): merged `clarify-grill-docs` → `clarify-grill`, `explore-research` → `explore-decide`, `plan-ticket-change` → `plan-tickets`, `review-impact` → `review-code`, `session-handoff` → `session-progress`, `unslop` → `technical-writing`; retired `clarify-explain`.
-- **Renamed:** `setup-need-install` → `setup-tools`, `implement-spec` → `implement-epic` (also absorbs `epic`/`all` loops), `design-improve` → `design-deepen`, `review-learn` → `docs-walkthrough`.
+- **37 → 31 skills** (`27 → 14` auto-invoked): merged `clarify-grill-docs` → `clarify-grill`, `explore-research` → `explore-decide`, `plan-ticket-change` → `plan-tickets`, `review-impact` → `review-code`, `session-handoff` → `session-progress`, `unslop` → `technical-writing`; retired `clarify-explain` and `setup-need-install` (too prescriptive).
+- **Renamed:** `implement-spec` → `implement-epic` (also absorbs `epic`/`all` loops), `design-improve` → `design-deepen`, `review-learn` → `docs-walkthrough`.
 - **Added:** `plan-challenge` (empirical pre-implementation plan falsification) and `perf-hillclimb` (frozen-harness metric optimization loop).
 - **Moved scripts:** `skills/session-progress/scripts/state.mts`, `skills/plan-tickets/scripts/check-tickets.mts`, `skills/wizard/scripts/template.mts`.
 - **Migration script:** run `node skills/setup-repo/scripts/migrate-v3.mts` (`--dry-run` default, `--apply` to write) to upgrade existing `v2.x` `.work/` configs, tickets, snapshot refs, and `.gitignore`.
@@ -16,7 +16,7 @@ Leaner skills, hardened gates, host-agnostic harnesses, and empirical plan falsi
 **Highlights:**
 - **Uniform layered layout:** every multi-file skill uses `playbooks/`, `references/`, and `scripts/` with `SKILL.md` hubs capped under 85 lines / 6.5 KB (cutting active full-ticket lead context by ~50–64%).
 - **Host-agnostic skills:** removed `dev:` hardcoding across all skills; added `docs/harness/{antigravity,claude-code,codex}.md` and `shared/{worker.md,scripts/log.sh}`.
-- **Hardened delivery & flow gates:** fence-aware header/section parsing, colon-in-parens fix, GC-proof `refs/work/snapshots/<ID>` pinning, `02b-` split numbering, `--next <ID>` and `--review-plan <ID>` commands, and independent Judge subagent + `Security` lens + `.work/reviews/<ID>.md` in `review-code`.
+- **Hardened delivery & flow gates:** fence-aware header/section parsing, colon-in-parens fix, GC-proof `refs/work/snapshots/<ID>` pinning, `02b-` split numbering, `--next <ID>` and `--review-plan <ID>` commands (requiring explicit `Base:`, lockfile `--stat` summary, and noise-shielded sensitive-path warnings), fail-closed `Review: self` mode check, `.work/reviews/<ID>.md` artifact verification, and independent Judge subagent + `Security` lens in `review-code`.
 - **Distilled from `pstack`:** `runtime-forensics` & `trace-forensics` (SQLite-first) in `debug-diagnose`, `formal-verify` in `setup-verify`, `reframe`/`sharpen` in `clarify-grill`, `recall` in `session-progress`, `eval.md` in `agent-docs`, and `worktree-audit.sh` in `implement-epic`.
 
 ## [2.5.0] - 2026-12-24

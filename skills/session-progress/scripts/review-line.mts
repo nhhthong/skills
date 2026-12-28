@@ -136,7 +136,7 @@ export const reviewProblem = ({ text, mode, closing = false }: { text: string; m
   }
   if (review === 'none' && tier === 'check') return undefined;
   if (review === 'self' && tier !== 'full') {
-    if (mode === 'micromanagement') return '`self` is for empowerment: under micromanagement write `typed` or run review-code';
+    if (mode !== 'empowerment') return '`self` is for empowerment: with micromanagement, missing, or unreadable Mode write `typed` or run review-code';
     return undefined;
   }
   return `"${review}" is not a review for tier ${tier}. Forms: ${REVIEW_FORMS}`;

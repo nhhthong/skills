@@ -7,7 +7,7 @@
 [![Antigravity plugin](https://img.shields.io/badge/Antigravity-plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google/docs/build-plugins/)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=anthropic&logoColor=white)](https://code.claude.com/docs/en/plugins)
 [![Version](https://img.shields.io/badge/version-3.0.0-2F5BFF)](CHANGELOG.md)
-[![Skills](https://img.shields.io/badge/skills-32-6A3DF0)](#技能列表)
+[![Skills](https://img.shields.io/badge/skills-31-6A3DF0)](#技能列表)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A522.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 
 **從空資料夾或大型程式碼庫中的一張工單出發，交付可驗證的成果。**
@@ -22,7 +22,7 @@
 
 ## 概覽
 
-`dev` 是適用於 Antigravity、Claude Code 與 Codex 的 32 個精簡工程技能外掛：明確需求、實證反駁高風險計畫、切分工單、帶證明實作、獨立審查並保留可續接紀錄。
+`dev` 是適用於 Antigravity、Claude Code 與 Codex 的 31 個精簡工程技能外掛：明確需求、實證反駁高風險計畫、切分工單、帶證明實作、獨立審查並保留可續接紀錄。
 
 ## 快速開始
 
@@ -45,9 +45,9 @@ node skills/session-progress/scripts/state.mts --can-deliver T-4
 ## 技能列表
 
 <details>
-<summary>全部 32 個技能</summary>
+<summary>全部 31 個技能</summary>
 
-**Setup**：[`setup-repo`](skills/setup-repo/SKILL.md) (手動) · [`setup-tools`](skills/setup-tools/SKILL.md) (手動) · [`setup-verify`](skills/setup-verify/SKILL.md) (手動)
+**Setup**：[`setup-repo`](skills/setup-repo/SKILL.md) (手動) · [`setup-verify`](skills/setup-verify/SKILL.md) (手動)
 
 **Clarify**：[`clarify-grill`](skills/clarify-grill/SKILL.md) (自動) · [`clarify-domain`](skills/clarify-domain/SKILL.md) (自動) · [`clarify-ask`](skills/clarify-ask/SKILL.md) (手動)
 

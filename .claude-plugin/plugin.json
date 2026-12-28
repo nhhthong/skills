@@ -1,7 +1,7 @@
 {
   "name": "dev",
   "version": "3.0.0",
-  "description": "32 engineering skills taking work from idea or ticket to verified delivery: clarify, challenge, plan, implement, test, debug and review.",
+  "description": "31 engineering skills taking work from idea or ticket to verified delivery: clarify, challenge, plan, implement, test, debug and review.",
   "author": {
     "name": "nhhthong",
     "url": "https://github.com/nhhthong"
@@ -43,7 +43,6 @@
     "./skills/session-progress",
     "./skills/session-retro",
     "./skills/setup-repo",
-    "./skills/setup-tools",
     "./skills/setup-verify",
     "./skills/technical-writing",
     "./skills/test-benchmark",

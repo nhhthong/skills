@@ -191,6 +191,8 @@ test('review gate: a second header line in any spelling is refused, and prose or
 test('review gate: check and light need Contained yes; typed is for micromanagement; a spike needs nothing', () => {
   assert.equal(gate({ tier: 'check', contained: ALONE, review: 'none' }), 'yes');
   assert.equal(gate({ tier: 'light', contained: 'yes: src/<Banner>.tsx:4', review: 'self' }), 'yes');
+  assert.match(reviewProblem({ text: gated({ tier: 'light', contained: ALONE, review: 'self' }), mode: undefined })!, /empowerment/);
+  assert.match(reviewProblem({ text: gated({ tier: 'light', contained: ALONE, review: 'self' }), mode: 'unreadable' })!, /empowerment/);
   assert.equal(gate({ tier: 'light', contained: ALONE, review: 'subagents: Standards, Spec' }), 'yes');
   assert.match(gate({ tier: 'check', review: 'none' }), /the tier is full/);
   assert.match(gate({ tier: 'light', contained: ALONE, review: 'none' }), /not a review for tier light/);
@@ -216,6 +218,8 @@ test('review gate: not-run stops every delivery and every next step until it is 
   const deliver = (id: string) => spawnSync(process.execPath, [STATE, work, '--can-deliver', id], { encoding: 'utf8' });
   put('01', 'T-1', 'done', 'not-run: Agent tool denied');
   put('02', 'T-2', 'in-progress', ALL);
+  mkdirSync(join(work, 'reviews'), { recursive: true });
+  writeFileSync(join(work, 'reviews/T-2.md'), '# Review T-2\n');
   assert.match(overview(work), /Next: stopped: the review of T-1 did not run \(Agent tool denied\)/);
   assert.match(brief(work, 'T-1')!, /STOP: work is stopped: the review of T-1/);
   assert.equal(deliver('T-2').status, 1);

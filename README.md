@@ -7,7 +7,7 @@
 [![Antigravity plugin](https://img.shields.io/badge/Antigravity-plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google/docs/build-plugins/)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=anthropic&logoColor=white)](https://code.claude.com/docs/en/plugins)
 [![Version](https://img.shields.io/badge/version-3.0.0-2F5BFF)](CHANGELOG.md)
-[![Skills](https://img.shields.io/badge/skills-32-6A3DF0)](#skills)
+[![Skills](https://img.shields.io/badge/skills-31-6A3DF0)](#skills)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A522.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 
 **From an empty folder, or one ticket in a large codebase, to a delivery you can prove.**
@@ -22,7 +22,7 @@ English · [Tiếng Việt](README.vi.md) · [繁體中文](README.zh-TW.md) · 
 
 ## Overview
 
-`dev` is an Antigravity, Claude Code, and Codex plugin of 32 small skills: agree on what to build, challenge high-risk plans empirically, cut them into tickets, build each against a proof, review independently, and leave a record the next session can pick up.
+`dev` is an Antigravity, Claude Code, and Codex plugin of 31 small skills: agree on what to build, challenge high-risk plans empirically, cut them into tickets, build each against a proof, review independently, and leave a record the next session can pick up.
 
 - **Proof, not claims.** A ticket is done when a command on the real code prints `VERIFIED`, after it was seen failing.
 - **Process sized to risk.** A one-line change runs the existing build; stored data, outside callers, auth, and money get tests per risk, empirical plan falsification (`plan-challenge`), and independent review.
@@ -96,12 +96,11 @@ node skills/session-progress/scripts/state.mts --can-deliver T-4  # delivery gat
 Invoke with `/<name>` in Antigravity, `/dev:<name>` in Claude Code, or `$<name>` in Codex. **You type** skills run only when called; **agent** skills also start on their own.
 
 <details>
-<summary>All 32 skills</summary>
+<summary>All 31 skills</summary>
 
-**Setup**: prepare a repo, machine tools, and verification harnesses
+**Setup**: prepare a repo and verification harnesses
 
 - [`setup-repo`](skills/setup-repo/SKILL.md) (you type): Choose storage, delivery, issue tracker, models, and domain docs.
-- [`setup-tools`](skills/setup-tools/SKILL.md) (you type): Check installed helper tools and recommend which to add.
 - [`setup-verify`](skills/setup-verify/SKILL.md) (you type): Generate an app or formal verification skill; `refresh` updates it.
 
 **Clarify**: agree on what to build

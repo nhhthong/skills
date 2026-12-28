@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkTickets } from '../skills/plan-tickets/scripts/check-tickets.mts';
-import { codeTree, deliveryProblem, nextStep, overview, readNotes, readRequirements, reviewPlan } from '../skills/session-progress/scripts/state.mts';
+import { codeTree, deliveryProblem, nextStep, overview, readNotes, readRequirements, reviewPlan, sensitivePathWarnings } from '../skills/session-progress/scripts/state.mts';
 import { flowGaps, proofOf } from '../skills/session-progress/scripts/flow.mts';
 
 const STATE = join(import.meta.dirname, '../skills/session-progress/scripts/state.mts');
@@ -21,6 +21,7 @@ const makeRepo = (workName = '.work') => {
   git('config', 'user.name', 'rt');
   const work = join(root, workName);
   mkdirSync(join(work, 'tickets/e1'), { recursive: true });
+  mkdirSync(join(work, 'reviews'), { recursive: true });
   mkdirSync(join(root, 'docs/agents'), { recursive: true });
   writeFileSync(join(root, 'docs/agents/workflow.md'), '- **Mode**: `empowerment`\n- **Delivery**: `commit`\n- **Storage**: `in-repo`\n');
   writeFileSync(join(root, 'app.js'), 'export const x = 1;\n');
@@ -96,6 +97,8 @@ test('red-team A2: assume-unchanged and symlink-to-work are caught by codeTree',
   const { root, work, git, base } = makeRepo();
   const snap = codeTree(root, work)!;
   writeFileSync(join(work, 'tickets/e1/01-T-1-a.md'), validTicket(base, snap));
+  assert.match(deliveryProblem(work, 'T-1')!, /review artifact missing/);
+  writeFileSync(join(work, 'reviews/T-1.md'), '# Review T-1\n');
   assert.equal(deliveryProblem(work, 'T-1'), undefined);
 
   git('update-index', '--assume-unchanged', 'app.js');
@@ -124,6 +127,7 @@ Applied: review-code
 test('red-team A5: fenced ## heading cannot hide unchecked criteria, trailing section cannot override Result, and prefix heading cannot hijack proofOf', () => {
   const { root, work, base } = makeRepo();
   const snap = codeTree(root, work)!;
+  writeFileSync(join(work, 'reviews/T-1.md'), '# Review T-1\n');
   const ticket = validTicket(base, snap);
 
   // Fenced ## above unchecked criterion
@@ -144,6 +148,7 @@ test('red-team A5: fenced ## heading cannot hide unchecked criteria, trailing se
 test('red-team A6: prose bullets in description/criteria do not trigger 2 Review lines or global not-run DoS', () => {
   const { root, work, base } = makeRepo();
   const snap = codeTree(root, work)!;
+  writeFileSync(join(work, 'reviews/T-1.md'), '# Review T-1\n');
   const withProse = validTicket(base, snap).replace('- [x] Works', '- [x] Works\n- [x] Review: users can submit product reviews\n- [x] Review: not-run - render grey badge');
   writeFileSync(join(work, 'tickets/e1/01-T-1-a.md'), withProse);
   assert.equal(deliveryProblem(work, 'T-1'), undefined);
@@ -152,6 +157,7 @@ test('red-team A6: prose bullets in description/criteria do not trigger 2 Review
 test('red-team A7 & A8: custom work dir snapshots cleanly, --can-close rejects unreviewed typed, and mutually exclusive CLI flags fail', () => {
   const { root, work, base } = makeRepo('mywork');
   const snap = codeTree(root, work)!;
+  writeFileSync(join(work, 'reviews/T-1.md'), '# Review T-1\n');
   writeFileSync(join(work, 'tickets/e1/01-T-1-a.md'), validTicket(base, snap));
   assert.equal(deliveryProblem(work, 'T-1'), undefined);
 
@@ -213,4 +219,62 @@ test('v3.0.0: --next, --review-plan, and GC-proof snapshot ref pinning', () => {
   const ov = overview(work);
   assert.match(ov, /Decided, no ticket yet: R1\.1\b/);
   assert.doesNotMatch(ov, /Decided, no ticket yet:.*M1/);
+});
+
+test('reviewPlan requires Base:, reports lockfile stats, and warns on sensitive paths with zero noise', () => {
+  const { root, work, git, base } = makeRepo();
+  writeFileSync(join(work, 'tickets/e1/01-T-1-a.md'), '# T-1: Light\n\n**Type:** feature\n**Tier:** light\n**Contained:** yes: new file\n**Status:** in-progress\n');
+  const noBase = reviewPlan(work, 'T-1');
+  assert.equal(noBase.ok, false);
+  if (!noBase.ok) assert.match(noBase.error, /Base:/);
+
+  mkdirSync(join(root, 'src/auth'), { recursive: true });
+  writeFileSync(join(root, 'src/auth/jwt.ts'), 'export const verify = () => true;\n');
+  writeFileSync(join(root, 'package-lock.json'), '{"lockfileVersion":3}\n');
+  writeFileSync(join(work, 'tickets/e1/01-T-1-a.md'), `# T-1: Light\n\n**Type:** feature\n**Base:** ${base}\n**Tier:** light\n**Contained:** yes: new file\n**Status:** in-progress\n`);
+  const rp = reviewPlan(work, 'T-1');
+  assert.equal(rp.ok, true);
+  if (rp.ok) {
+    assert.match(rp.text, /LockfilesChanged:.*1 file changed/);
+    assert.match(rp.text, /Warning: Tier light touches sensitive paths \(src\/auth\/jwt\.ts \[auth\/access\]\)/);
+  }
+  void git;
+
+  // High-signal hits
+  for (const [p, cat] of [
+    ['src/auth/jwt.ts', 'auth/access'],
+    ['src/db/user_db.ts', 'db/migration'],
+    ['prisma/schema.prisma', 'db/migration'],
+    ['src/billing/stripe-webhook.ts', 'payment/billing'],
+    ['.env.production', 'crypto/secrets'],
+    ['src/worker/outbox.ts', 'concurrency/async'],
+    ['.github/workflows/deploy.yml', 'infra/ci'],
+  ] as const) {
+    const hits = sensitivePathWarnings([p]);
+    assert.equal(hits.length, 1, `expected sensitive hit for ${p}`);
+    assert.ok(hits[0].categories.includes(cat), `expected ${cat} for ${p}`);
+  }
+
+  // Zero false positives on noisy paths & this repo's own files
+  assert.deepEqual(
+    sensitivePathWarnings([
+      '.work/notes.md',
+      'skills/session-progress/scripts/state.mts',
+      'shared/worker.md',
+      'scripts/state.test.mts',
+      'docs/privacy-policy.md',
+      'src/styles/tokens.css',
+      'src/components/feedback.tsx',
+      'src/utils/sandbox.ts',
+      'src/data/authors.ts',
+      'src/hooks/keyboard.ts',
+      'src/forms/contact-schema.ts',
+      'src/components/ConfirmDeleteModal.tsx',
+      'vite.config.ts',
+      'tsconfig.json',
+      '.env.example',
+      'package-lock.json',
+    ]),
+    [],
+  );
 });

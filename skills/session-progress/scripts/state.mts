@@ -317,7 +317,11 @@ export const overview = (work: string): string => {
       wrong.push(`${t.id} lists raw tracker blocker ${rawHashBlockers.join(', ')} (use GH-<n> / GL-<n> or verify on tracker before starting)`);
     }
   }
-  if (unreviewed.length) wrong.push(`tier full, in-review or done with no recorded subagent review: ${unreviewed.join(', ')}`);
+  if (unreviewed.length) {
+    wrong.push(
+      `tier full, in-review or done with no recorded subagent review: ${unreviewed.join(', ')} (expected "**Review:** subagents: Standards, Spec, Impact, Adversary" or "Standards, Spec, Adversary" when Contained: yes)`,
+    );
+  }
   list('Your review, not done yet', typed.map((id) => `review-code ${id}`));
   list('Looks wrong', wrong);
 
@@ -435,6 +439,94 @@ export const nextStep = (work: string, id: string): { ok: true; text: string } |
   return { ok: true, text: lines.join('\n') };
 };
 
+// Noise shield: files that never warrant a sensitive-path escalation warning in Tier check/light.
+const IGNORED_SENSITIVE_PATHS: RegExp[] = [
+  /^\.work\//i,
+  /(?:^|\/)(?:docs?|documentation|changelog|adr|rfcs?)\//i,
+  /\.(?:md|mdx|txt|rst|adoc|map)$/i,
+  /(?:^|\/)(?:README|CHANGELOG|LICENSE|CREDITS)(?:\.[^/]+)?$/i,
+  /(?:^|\/)(?:__tests__|__mocks__|__fixtures__|tests?|specs?|fixtures?|mocks?|e2e|\.storybook|stories)\//i,
+  /\.(?:test|spec|e2e|cy|stories|mock|fixture|snap)\.[^/]+$/i,
+  /\.(?:css|scss|sass|less|styl|pcss|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|eot)$/i,
+  /(?:^|\/)(?:design[-_]?tokens?|tokens?)\.(?:json|ya?ml|[cm]?[jt]s|css)$/i,
+  /(?:^|\/)(?:vite|vitest|jest|playwright|cypress|webpack|rollup|tsup|esbuild|tailwind|postcss|eslint|prettier|stylelint)\.config\.[^/]+$/i,
+  /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/i,
+  /(?:^|\/)\.env\.(?:example|sample|template|defaults)$/i,
+  /(?:^|\/)(?:package-lock\.json|pnpm-lock\.ya?ml|yarn\.lock|go\.sum|Cargo\.lock|Gemfile\.lock|poetry\.lock)$|\.lock$/i,
+];
+
+const seg = (terms: string[]): RegExp =>
+  new RegExp(`(?<![a-z0-9])(?:${terms.join('|')})(?![a-z0-9])`, 'i');
+
+const SENSITIVE_PATH_RULES: Array<{ category: string; pattern: RegExp }> = [
+  {
+    category: 'auth/access',
+    pattern: seg([
+      'auth', 'authn', 'authz', 'oauth2?', 'oidc', 'saml', 'sso', 'jwt',
+      'rbac', 'acl', 'rls', 'iam', 'csrf', 'cors', 'permissions?', 'webhooks?',
+      '(?:auth|cookie|login|jwt)[-_]?sessions?',
+      'sessions?[-_](?:store|manager|verify|cookie)',
+      '(?:rls|iam|access|security|authz)[-_]?polic(?:y|ies)',
+    ]),
+  },
+  {
+    category: 'crypto/secrets',
+    pattern: new RegExp(
+      [
+        seg([
+          'crypto', 'cipher', 'encrypt(?:ion)?', 'decrypt(?:ion)?', 'hmac',
+          'kms', 'keystore', 'vault', 'secrets?', 'credentials?',
+          '(?:private|signing|api|ssh|pgp|gpg|encryption)[-_]?keys?',
+        ]).source,
+        /\.(?:pem|p12|pfx|jks|keystore)$/.source,
+        /(?:^|\/)\.env(?:\.[^/]+)?$/.source,
+      ].join('|'),
+      'i',
+    ),
+  },
+  {
+    category: 'payment/billing',
+    pattern: seg([
+      'payments?', 'billing', 'checkout', 'invoices?', 'ledger',
+      'payouts?', 'refunds?', 'stripe', 'subscriptions?', 'escrow',
+    ]),
+  },
+  {
+    category: 'db/migration',
+    pattern: new RegExp(
+      [
+        seg([
+          'db', 'database', 'sql', 'migrations?', 'backfills?',
+          'prisma', 'drizzle', 'typeorm', 'knex', 'sequelize', 'alembic',
+        ]).source,
+        /\.sql$/.source,
+        /(?:^|\/)schema\.(?:prisma|sql)$/.source,
+      ].join('|'),
+      'i',
+    ),
+  },
+  {
+    category: 'concurrency/async',
+    pattern: seg([
+      'outbox', 'dlq', 'idempoten\\w*', 'circuit[-_]?breaker',
+      'rate[-_]?limit\\w*', 'distributed[-_]?lock',
+    ]),
+  },
+  {
+    category: 'infra/ci',
+    pattern: /(?:^|\/)(?:\.github\/workflows|terraform|k8s|helm)\/|(?:^|\/)(?:\.gitlab-ci\.ya?ml|Dockerfile)$|\.tf$/i,
+  },
+];
+
+export const sensitivePathWarnings = (paths: string[]): Array<{ path: string; categories: string[] }> =>
+  paths
+    .map(posix)
+    .filter((p) => p && !IGNORED_SENSITIVE_PATHS.some((re) => re.test(p)))
+    .flatMap((p) => {
+      const categories = SENSITIVE_PATH_RULES.filter((r) => r.pattern.test(p)).map((r) => r.category);
+      return categories.length ? [{ path: p, categories }] : [];
+    });
+
 // Computes deterministic review plan: pins snapshot ref, lists required axes, diff command, prompt paths, and findings file.
 export const reviewPlan = (work: string, id: string, branch?: string): { ok: true; text: string } | { ok: false; error: string } => {
   const one = oneTicket(work, id);
@@ -448,7 +540,8 @@ export const reviewPlan = (work: string, id: string, branch?: string): { ok: tru
   const contained = containedOf(text);
   const axes = requiredAxes({ tier, contained });
   const adversaries = tier === 'full' ? (contained ? 1 : 2) : 0;
-  const base = header(meta, 'Base').replace(/`/g, '') || 'HEAD';
+  const base = header(meta, 'Base').replace(/`/g, '').trim();
+  if (!base) return { ok: false, error: `${one.ticket.id}: **Base:** is empty (record the base commit before running --review-plan)` };
   let snapshot: string | undefined;
   try {
     snapshot = codeTree(root, work, one.ticket.id);
@@ -471,6 +564,21 @@ export const reviewPlan = (work: string, id: string, branch?: string): { ok: tru
     `PromptsDir: ${reviewRefs}`,
     `WorkerContract: ${resolve(skillsRoot, '../shared/worker.md')}`,
   ];
+  if (snapshot) {
+    const lockStat = git(root, 'diff', '--stat', base, snapshot, '--', '*-lock.json', '*.lock', 'go.sum').trim();
+    if (lockStat) lines.push(`LockfilesChanged: ${lockStat.split(/\r?\n/).pop()?.trim() ?? lockStat}`);
+    if (tier !== 'full') {
+      const changed = git(root, 'diff', '--name-only', base, snapshot, '--', '.', ':(exclude).work')
+        .split(/\r?\n/)
+        .filter(Boolean);
+      const sensitive = sensitivePathWarnings(changed);
+      if (sensitive.length) {
+        lines.push(
+          `Warning: Tier ${tier} touches sensitive paths (${sensitive.map((s) => `${s.path} [${s.categories.join(', ')}]`).join('; ')}) — verify if Tier: full is needed`,
+        );
+      }
+    }
+  }
   return { ok: true, text: lines.join('\n') };
 };
 
@@ -485,9 +593,16 @@ export const deliveryProblem = (work: string, id: string | undefined, { closing 
   if (elsewhere) return elsewhere;
   const text = readFileSync(ticket.file, 'utf8');
   const review = reviewProblem({ text, mode: modeOf(configText(root, work)), closing });
-  if (review || closing) {
-    if (!review && closing) git(root, 'update-ref', '-d', `refs/work/snapshots/${safeRefPart(ticket.id)}`);
-    return review;
+  if (review) return review;
+  if (header(metaBlock(text), 'Review').startsWith('subagents: ')) {
+    const reviewFile = join(work, 'reviews', `${ticket.id}.md`);
+    if (!existsSync(reviewFile)) {
+      return `review artifact missing: expected ${posix(join(relative(root, resolve(work)) || '.work', 'reviews', `${ticket.id}.md`))} (run review-code to write it)`;
+    }
+  }
+  if (closing) {
+    git(root, 'update-ref', '-d', `refs/work/snapshots/${safeRefPart(ticket.id)}`);
+    return undefined;
   }
   const stale = snapshotProblem(root, work, text);
   if (stale) return stale;

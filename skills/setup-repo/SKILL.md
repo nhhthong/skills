@@ -45,5 +45,5 @@ Show the user a complete draft before writing:
 - Run `git status --short`: `private` must show no new files; `in-repo` must show only intended files.
 - Under `Mode: empowerment` + `in-repo`, commit the setup files; otherwise print the commit command.
 - Tell the user config lives in `docs/agents/*.md` (linked from `AGENTS.md` / `CLAUDE.md`) or `.work/config.md` and can be edited directly.
-- Next steps: `setup-tools` (helper tools), `setup-verify` (app/formal verification skill), `clarify-grill` (no source yet), `plan-spec` (requirement doc), or `implement-ticket` (ticket in hand).
+- Next steps: `setup-verify` (app/formal verification skill), `clarify-grill` (no source yet), `plan-spec` (requirement doc), or `implement-ticket` (ticket in hand).
 - Upgrading an existing `v2.x` repo: run `node <skills>/setup-repo/scripts/migrate-v3.mts` (dry-run), then pass `--apply` to upgrade config, ticket headers, snapshot refs, and `.gitignore`.

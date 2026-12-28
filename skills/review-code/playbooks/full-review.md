@@ -42,7 +42,7 @@ For every ticket covered by the diff:
 - Set `**Review:** subagents: <axes that ran, in order: Standards, Spec, Impact, Adversary>` (preserve `waived:` unless the user asked for this review).
 - Set `**Reviewed:** <Snapshot>`.
 - Under `## Result`, write `Findings: <n> act on, <n> fixed, <n> kept (<lenses>)` and each `- Kept: <finding>: <reason>` line from `.work/reviews/<ID>.md`.
-- If the Judge flagged `Safe because: ... unproven` or `Door: one-way`, surface the escalation and pause for user confirmation before merge.
+- If the Judge flagged `Safe because: ... unproven`, `Door: one-way`, or any critical security/correctness finding left `Kept:`, surface the escalation and pause for user confirmation before merge.
 
 **Rebase verdict carryover (`git patch-id`).** If a reviewed branch is rebased with no code changes, compare `git diff <old-Base> <old-Snapshot> | git patch-id --stable` against `git diff <new-Base> <new-Snapshot> | git patch-id --stable`. Only on an exact match may `**Reviewed:**` update to `<new-Snapshot>` without rerunning axes (append `Rebase carryover: patch-id <id>` to `.work/reviews/<ID>.md`). Any mismatch requires a recheck or full review.
 

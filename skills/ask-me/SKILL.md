@@ -24,7 +24,7 @@ clarify-grill    settle open design decisions before writing a spec
 
 | Situation | Recommended skill(s) |
 |---|---|
-| New repo or first session | `setup-repo` -> `setup-tools` |
+| New repo or first session | `setup-repo` |
 | Idea or roadmap, no settled design | `clarify-grill` -> `plan-spec` -> `plan-tickets` |
 | Need a second opinion on a spec before coding | `plan-challenge` |
 | Question only another person can answer | `clarify-ask` |

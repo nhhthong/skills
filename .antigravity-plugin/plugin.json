@@ -3,7 +3,7 @@
   "name": "dev",
   "displayName": "Dev Skills",
   "version": "3.0.0",
-  "description": "32 engineering skills taking work from idea or ticket to verified delivery: clarify, challenge, plan, implement, test, debug, and review.",
+  "description": "31 engineering skills taking work from idea or ticket to verified delivery: clarify, challenge, plan, implement, test, debug, and review.",
   "suggestedPrompts": [
     "Configure this repo with /setup-repo",
     "Implement a ticket with /implement-ticket",

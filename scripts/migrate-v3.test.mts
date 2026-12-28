@@ -25,7 +25,7 @@ const makeLegacyRepo = (mode: 'in-repo' | 'private') => {
     );
     writeFileSync(join(root, '.gitignore'), 'node_modules/\n');
   } else {
-    writeFileSync(join(root, '.work/config.md'), '- **Storage**: `private`\n- **Models**: review sonnet; adversary opus\n- See /dev:setup-need-install\n');
+    writeFileSync(join(root, '.work/config.md'), '- **Storage**: `private`\n- **Models**: review sonnet; adversary opus\n- See /dev:review-learn\n');
   }
   writeFileSync(join(root, '.work/notes.md'), '# Notes (format: see workflow.md)\nD-1 | 2026-01-01 | decision | T-1 | Pick sqlite\n');
   git('add', '-A');
@@ -81,7 +81,7 @@ test('migrate-v3 handles Storage: private and CLI flags cleanly', () => {
   const cli = spawnSync(process.execPath, [SCRIPT, root, '--apply'], { encoding: 'utf8' });
   assert.equal(cli.status, 0);
   assert.match(cli.stdout, /APPLIED/);
-  assert.match(readFileSync(join(root, '.work/config.md'), 'utf8'), /setup-tools/);
+  assert.match(readFileSync(join(root, '.work/config.md'), 'utf8'), /docs-walkthrough/);
   assert.match(readFileSync(join(root, '.work/notes.md'), 'utf8'), /see \.work\/config\.md/);
   const conflict = spawnSync(process.execPath, [SCRIPT, root, '--apply', '--dry-run'], { encoding: 'utf8' });
   assert.equal(conflict.status, 1);

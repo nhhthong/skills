@@ -27,7 +27,7 @@ Delivery `pr` only (delete these lines for `commit`):
 | Git writes (`git commit`, non-force `git push`) | Printed for you to run | Run by the agent |
 | Tracker and pull request writes (`gh`, `glab`) | Printed; reading is always fine | Run by the agent |
 | Review | Named for you: `review-code <ID>` | Run by the agent before delivery, in subagents |
-| Entry-point skills (`plan-*`, `implement-*`, `review-code`, `review-learn`) | You type them | The agent starts them when the work reaches them |
+| Entry-point skills (`plan-*`, `implement-*`, `review-code`, `docs-walkthrough`) | You type them | The agent starts them when the work reaches them |
 | Ticket `done` | When you confirm the commit or merge | In the commit that delivers it (with `pr`: once merged) |
 
 Both modes stop at `Always pause`, and when a review cannot start its subagents: only a person waives a review. A direct request in a session ("commit it") is honoured in both. No `Mode` line means `micromanagement`. Under `empowerment`, a choice that is hard to reverse (a data store, a public API shape, a service boundary, an auth model, how money is handled) is still made, with its rejected options recorded so a person can reverse it.

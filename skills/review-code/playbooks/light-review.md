@@ -29,4 +29,4 @@ If Spec reports `Contained: wrong, <what it reaches>`:
 
 1. Write raw Standards + Spec reports to `.work/reviews/<ID>-raw.md`.
 2. Spawn **ONE fresh Judge subagent** (`review` model) reading [worker.md](../../../shared/worker.md) and [references/judge.md](../references/judge.md) to sort findings per axis and write `.work/reviews/<ID>.md`.
-3. Stamp covered tickets with `**Review:** subagents: Standards, Spec`, `**Reviewed:** <Snapshot>`, and `Findings:` under `## Result`. State in the summary that Impact and Adversary were skipped because `Tier` is `light`/`check` with `Contained: yes`.
+3. Stamp covered tickets with `**Review:** subagents: <axes that ran, in order: Standards, Spec>` (omit `Spec` if skipped because no spec existed), `**Reviewed:** <Snapshot>`, and `Findings:` under `## Result`. State in the summary that Impact and Adversary were skipped because `Tier` is `light`/`check` with `Contained: yes`.

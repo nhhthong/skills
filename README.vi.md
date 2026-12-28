@@ -7,7 +7,7 @@
 [![Antigravity plugin](https://img.shields.io/badge/Antigravity-plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google/docs/build-plugins/)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=anthropic&logoColor=white)](https://code.claude.com/docs/en/plugins)
 [![Version](https://img.shields.io/badge/version-3.0.0-2F5BFF)](CHANGELOG.md)
-[![Skills](https://img.shields.io/badge/skills-32-6A3DF0)](#kỹ-năng)
+[![Skills](https://img.shields.io/badge/skills-31-6A3DF0)](#kỹ-năng)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A522.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 
 **Từ một thư mục trống, hoặc một ticket trong codebase lớn, đến một sản phẩm bàn giao có thể chứng minh.**
@@ -22,7 +22,7 @@
 
 ## Tổng quan
 
-`dev` là plugin đa nền tảng cho Antigravity, Claude Code và Codex gồm **32 kỹ năng (skill)** nhỏ gọn: thống nhất nội dung cần xây dựng, phản chứng thực chứng các plan rủi ro cao, chia ticket, triển khai kèm bằng chứng, review độc lập và lưu hồ sơ để phiên sau tiếp nối ngay.
+`dev` là plugin đa nền tảng cho Antigravity, Claude Code và Codex gồm **31 kỹ năng (skill)** nhỏ gọn: thống nhất nội dung cần xây dựng, phản chứng thực chứng các plan rủi ro cao, chia ticket, triển khai kèm bằng chứng, review độc lập và lưu hồ sơ để phiên sau tiếp nối ngay.
 
 - **Chứng minh, không nói suông.** Một ticket chỉ hoàn thành khi lệnh chạy trên code thực tế in ra `VERIFIED`, sau khi từng thấy nó thất bại trước đó.
 - **Quy trình tương xứng rủi ro.** Sửa một dòng chỉ chạy build hiện có; dữ liệu lưu trữ, caller ngoài, auth và tiền bạc có test theo rủi ro, phản chứng plan (`plan-challenge`) và review độc lập.
@@ -73,12 +73,11 @@ node skills/session-progress/scripts/state.mts --can-deliver T-4  # cổng giao 
 **Bạn gõ** (you type) chỉ chạy khi được gọi; **agent** có thể tự động kích hoạt khi phù hợp.
 
 <details>
-<summary>Tất cả 32 kỹ năng</summary>
+<summary>Tất cả 31 kỹ năng</summary>
 
-**Setup (Thiết lập)**: chuẩn bị repo, công cụ máy và harness kiểm thử
+**Setup (Thiết lập)**: chuẩn bị repo và harness kiểm thử
 
 - [`setup-repo`](skills/setup-repo/SKILL.md) (bạn gõ): Chọn nơi lưu trữ, cách bàn giao, issue tracker, model và tài liệu domain.
-- [`setup-tools`](skills/setup-tools/SKILL.md) (bạn gõ): Kiểm tra công cụ đã cài và đề xuất công cụ nên thêm.
 - [`setup-verify`](skills/setup-verify/SKILL.md) (bạn gõ): Tạo skill kiểm thử ứng dụng thật hoặc kiểm chứng hình thức; `refresh` để cập nhật.
 
 **Clarify (Làm rõ)**: thống nhất những gì cần xây dựng

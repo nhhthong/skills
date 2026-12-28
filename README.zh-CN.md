@@ -7,7 +7,7 @@
 [![Antigravity plugin](https://img.shields.io/badge/Antigravity-plugin-4285F4?logo=google&logoColor=white)](https://antigravity.google/docs/build-plugins/)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-D97757?logo=anthropic&logoColor=white)](https://code.claude.com/docs/en/plugins)
 [![Version](https://img.shields.io/badge/version-3.0.0-2F5BFF)](CHANGELOG.md)
-[![Skills](https://img.shields.io/badge/skills-32-6A3DF0)](#技能列表)
+[![Skills](https://img.shields.io/badge/skills-31-6A3DF0)](#技能列表)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A522.18-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 
 **从空目录或大型代码库中的一个工单出发，交付可验证的成果。**
@@ -22,7 +22,7 @@
 
 ## 概览
 
-`dev` 是适用于 Antigravity、Claude Code 和 Codex 的 32 个精简工程技能插件：明确需求、实证反驳高风险计划、切分工单、带证明实现、独立评审并保留可续接记录。
+`dev` 是适用于 Antigravity、Claude Code 和 Codex 的 31 个精简工程技能插件：明确需求、实证反驳高风险计划、切分工单、带证明实现、独立评审并保留可续接记录。
 
 ## 快速开始
 
@@ -45,9 +45,9 @@ node skills/session-progress/scripts/state.mts --can-deliver T-4
 ## 技能列表
 
 <details>
-<summary>全部 32 个技能</summary>
+<summary>全部 31 个技能</summary>
 
-**Setup**：[`setup-repo`](skills/setup-repo/SKILL.md) (手动) · [`setup-tools`](skills/setup-tools/SKILL.md) (手动) · [`setup-verify`](skills/setup-verify/SKILL.md) (手动)
+**Setup**：[`setup-repo`](skills/setup-repo/SKILL.md) (手动) · [`setup-verify`](skills/setup-verify/SKILL.md) (手动)
 
 **Clarify**：[`clarify-grill`](skills/clarify-grill/SKILL.md) (自动) · [`clarify-domain`](skills/clarify-domain/SKILL.md) (自动) · [`clarify-ask`](skills/clarify-ask/SKILL.md) (手动)
 

@@ -23,7 +23,6 @@ import { header, isMain, metaBlock, readTickets } from '../../plan-tickets/scrip
 import { readNotes } from '../../session-progress/scripts/state.mts';
 
 const SKILL_RENAMES: [string, string][] = [
-  ['setup-need-install', 'setup-tools'],
   ['implement-spec', 'implement-epic'],
   ['design-improve', 'design-deepen'],
   ['review-learn', 'docs-walkthrough'],

@@ -35,4 +35,4 @@ Read the file at the referenced path, or find it by id with `ls .work/tickets/*/
 
 ## Blocking and the frontier
 
-A ticket is unblocked when every ticket in its `Blocked by` line has `Status: done`. The frontier is the set of tickets with `Status: ready` and no open blocker; the lowest `NN` wins. `node <skills folder>/session-progress/state.mts` prints it, with everything else a new session needs.
+A ticket is unblocked when every ticket in its `Blocked by` line has `Status: done`. The frontier is the set of tickets with `Status: ready` and no open blocker; the lowest `NN` wins. `node <skills folder>/session-progress/scripts/state.mts` prints it, with everything else a new session needs.

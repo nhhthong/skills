@@ -175,6 +175,8 @@ test('spec: codes, statuses, open points, epics and decisions', () => {
 test('command: --check exits 1 with the list, 0 when complete, and the delivery gate asks for every step', () => {
   const work = join(mkdtempSync(join(tmpdir(), 'flow-')), '.work');
   mkdirSync(join(work, 'tickets/shop'), { recursive: true });
+  mkdirSync(join(work, 'reviews'), { recursive: true });
+  writeFileSync(join(work, 'reviews/T-1.md'), '# Review T-1\n');
   const file = join(work, 'tickets/shop/01-T-1-buy.md');
   writeFileSync(join(work, 'notes.md'), NOTES);
   const run = (...args: string[]) => spawnSync(process.execPath, [STATE, work, ...args], { encoding: 'utf8' });
