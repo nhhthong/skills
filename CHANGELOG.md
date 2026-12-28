@@ -11,6 +11,7 @@ Leaner skills, hardened gates, host-agnostic harnesses, and empirical plan falsi
 - **Renamed:** `setup-need-install` → `setup-tools`, `implement-spec` → `implement-epic` (also absorbs `epic`/`all` loops), `design-improve` → `design-deepen`, `review-learn` → `docs-walkthrough`.
 - **Added:** `plan-challenge` (empirical pre-implementation plan falsification) and `perf-hillclimb` (frozen-harness metric optimization loop).
 - **Moved scripts:** `skills/session-progress/scripts/state.mts`, `skills/plan-tickets/scripts/check-tickets.mts`, `skills/wizard/scripts/template.mts`.
+- **Migration script:** run `node skills/setup-repo/scripts/migrate-v3.mts` (`--dry-run` default, `--apply` to write) to upgrade existing `v2.x` `.work/` configs, tickets, snapshot refs, and `.gitignore`.
 
 **Highlights:**
 - **Uniform layered layout:** every multi-file skill uses `playbooks/`, `references/`, and `scripts/` with `SKILL.md` hubs capped under 85 lines / 6.5 KB (cutting active full-ticket lead context by ~50–64%).
